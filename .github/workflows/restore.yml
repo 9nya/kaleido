@@ -3,7 +3,7 @@ name: Restore source
 on:
   push:
     paths:
-      - ".restore/**"
+      - "**"
 
 permissions:
   contents: write
@@ -15,7 +15,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Decode
         run: |
-          cat .restore/ks.b64.* | base64 -d | gunzip > src/main/java/dev/kaleido/ui/KaleidoScreen.java
+          test -f .restore/ks.b64.0 || exit 0
+          cat .restore/ks.b64.* | gunzip > src/main/java/dev/kaleido/ui/KaleidoScreen.java
           wc -c src/main/java/dev/kaleido/ui/KaleidoScreen.java
       - name: Commit
         run: |
