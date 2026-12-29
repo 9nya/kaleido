@@ -2,6 +2,10 @@ name: Build
 
 on:
   push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
 
@@ -48,3 +52,25 @@ jobs:
         with:
           name: kaleido-jars
           path: artifacts/*.jar
+
+  release:
+    name: Attach jars to release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download jars
+        uses: actions/download-artifact@v4
+        with:
+          name: kaleido-jars
+          path: artifacts
+
+      - name: Upload assets to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" artifacts/*.jar --clobber
+          gh release view "${GITHUB_REF_NAME}" --json assets -q '.assets[].name'
