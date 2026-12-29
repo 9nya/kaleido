@@ -13,18 +13,19 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      # Gradle itself needs Java 25. Version 26.1+ compiles with Java 25, 1.21.11 with Java 21.
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "25"
-
+      # Version 1.21.11 compiles with Java 21. Installed first so Java 25 (below) is the Gradle runner.
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+
+      # Gradle itself needs Java 25. Version 26.1+ compiles with Java 25.
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
