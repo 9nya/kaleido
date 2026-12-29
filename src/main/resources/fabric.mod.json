@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Client-side visual customization: custom sky, view model, fog, HUD editor, crosshair, trails and more. Purely cosmetic, no gameplay advantage.",
+  "authors": [
+    "Kaleido contributors"
+  ],
+  "contact": {
+    "homepage": "https://github.com/9nya/kaleido",
+    "sources": "https://github.com/9nya/kaleido"
+  },
+  "license": "MIT",
+  "icon": "assets/kaleido/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.kaleido.KaleidoClient"
+    ]
+  },
+  "mixins": [
+    "kaleido.mixins.json"
+  ],
+  "accessWidener": "kaleido.accesswidener",
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${java_major}",
+    "fabric-api": "*"
+  }
+}

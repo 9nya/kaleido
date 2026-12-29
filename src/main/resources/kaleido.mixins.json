@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "dev.kaleido.mixin.client",
+  "compatibilityLevel": "${java}",
+  "client": [
+    "SkyMixin",
+    "SkyCelestialMixin",
+    "FogMixin",
+    "OutlineMixin",
+    "ZoomMixin",
+    "HudMixin",
+    "ViewModelMixin",
+    "EquipMixin",
+    "AttackMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
