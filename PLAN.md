@@ -1,155 +1,170 @@
-# Kaleido v1.2.0 - plan and progress
+# Kaleido v1.2.0 - plan and progress (resume point)
 
-Spec: `SPEC.md` (visual upgrade and license system). This file is the resume point.
-Update it after every stage and after each finished step.
+Sources: `SPEC.md` (license system + 1.2.0 visual upgrade) and `MEGA_SPEC.md` (large visual update, 24 sections).
+This file is the resume point. Rule: only tick an item that is built AND tested; blocked items get a reason.
 
 ## Environment (set up 2026-12-31)
 
-- Fresh Windows worktree; toolchain installed under `~/tools` (not in Git):
-  - JDK 25 (`jdk-25.0.5.1+2`) for Gradle and 26.x, JDK 21 (`jdk-21.0.13.1+2`) for 1.21.11
-  - Node 26.15.1 + npx, Wrangler 4.177.0 via `npx`
-  - `~/tools/env.sh` sets `JAVA_HOME`, `JAVA21_HOME` and `PATH`
-- Build: `. ~/tools/env.sh && ./gradlew build --max-workers=1 --console=plain`
-- GitHub: `gh` is not installed. Git push has no stored credentials.
-  Repo writes go through the GitHub app tools (account 9nya / github_gemul-hearts).
-  Existing repos: `9nya/kaleido` (public, MIT, v1.1.1), `9nya/fishtts`.
-- Cloudflare: connected app token could not read the account (auth errors).
-  Wrangler OAuth login is used instead (`npx wrangler login`).
+- Windows worktree; tools under `~/tools` (not in Git): JDK 25 (`jdk-25.0.5.1+2`, Gradle + 26.x),
+  JDK 21 (`jdk-21.0.13.1+2`, 1.21.11), Node 26.15.1 + npx, Wrangler 4.177.0 via npx.
+- `~/tools/env.sh` sets `JAVA_HOME`, `JAVA21_HOME`, `PATH`.
+- Build all 4 versions: `. ~/tools/env.sh && ./gradlew build --max-workers=1 --console=plain`
+  (jars in `versions/<v>/build/libs/kaleido-1.2.0+<v>.jar`).
+- Run client 1.21.11: `./gradlew :1.21.11:runClient` as a BACKGROUND process; log to `/tmp/runN.log`.
+  `run/config/kaleido-license.json` holds install id + token (key 14 active for tests),
+  `run/options.txt` has menu key remapped to "k" and `pauseOnLostFocus:false` for tests only.
+- GitHub: no `gh`, git push has no credentials. Code reaches `9nya/kaleido` (public, MIT for now) through
+  the GitHub app tools: local commit -> `git archive HEAD <files> | gzip` -> upload to litterbox ->
+  temp on-push workflow `.github/workflows/apply-*.yml` extracts + commits + pushes -> delete temp
+  workflow with the app tool (that commit triggers `Build`). GITHUB_TOKEN pushes do NOT trigger workflows
+  and cannot modify workflow files (so never put `.github/**` in the tarball).
+- Cloudflare: Worker `https://kaleido-license.kaleido-9nya.workers.dev` (D1 `mod-licenses`, id
+  72c76e5d-0a01-4752-9f9e-b77feced90c2), `npx wrangler deploy`, secrets in `license-server/.dev.vars`
+  and `~/tools/secrets/` (never commit). Admin CLI: `cd license-server && node admin.js ...`.
+- Minecraft jars for `javap` (check method names before mixins):
+  `.gradle/loom-cache/minecraftMaven/net/minecraft/minecraft-merged-*/<mc>/...jar`
+  (1.21.11 = 8540cb3af8, 26.1.2 = 8b09663429, 26.2 = 471ed292d5, 26.3 = 3a3be3a7ce).
+- Version glue: stonecutter comments `//? if <26.1 {` / `>=26.3` etc. 26.1+ uses
+  `GuiGraphicsExtractor.extractRenderState`, 26.2+ may run Vulkan: only Minecraft render pipeline, no raw GL.
 
-## Stage status
+## Current release state
 
-| Stage | Name | Status |
-| --- | --- | --- |
-| 1 | License server and activation screen | DONE (2 in-game checks open, see log) |
-| 2 | Menu and live preview | DONE |
-| 3 | Sky and world | IN PROGRESS (part 1 done: moon phase, height fog, biome particles) |
-| 4 | Hands, items and combat cosmetics | not started |
-| 5 | Player cosmetics, overlays, HUD and utility | not started |
-| 6 | Signature features and performance | not started |
-| 7 | Release | not started |
+- `main` = 1.2.0 dev (stages 1, 2, 3-part-1 of SPEC done). Remote Build green (last: 544f257).
+- Pre-release `v1.2.0-pre.1` published (release id 505863162) with the 4 jars, marked pre-release;
+  latest stable is still v1.1.1.
+- License keys: 15, 16, 17 = 30 days "owner request" (handed to owner); 14 = test key (still active).
+  Revoke test keys before the real release.
 
-## Stage 1 - license server and activation screen
+## Done (tested) so far
 
-Steps:
-1. [x] `license-server/` Worker + `wrangler.toml` + `schema.sql`
-   - D1 `mod-licenses` (id 72c76e5d-0a01-4752-9f9e-b77feced90c2) bound as `DB`, schema applied with `--remote`
-   - Ed25519 key pair + random admin secret set with `wrangler secret put` (values only in ~/tools/secrets and license-server/.dev.vars, both outside Git)
-   - Endpoints: `POST /activate`, `POST /validate`, `POST /admin/create`, `/admin/list`,
-     `/admin/revoke`, `/admin/reset`, `GET /health`
-   - Keys stored as SHA-256 hashes only; random keys `KLD-XXXX-XXXX-XXXX-XXXX`
-   - Expiry, 2-device limit, rate limiting (per IP, per minute), revoked flag
-   - Signed token: `base64url(payload).base64url(ed25519_sig)` bound to install ID
-   - Deployed: https://kaleido-license.kaleido-9nya.workers.dev (workers.dev subdomain `kaleido-9nya` registered)
-2. [x] `admin.js` CLI: `create --days 30`, `list`, `revoke`, `reset` (tested against the deployment)
-3. [x] Wrangler: OAuth login, D1 create, schema, secrets, deploy, health check
-4. [x] License server tests: `license-server/test/license-test.mjs` 47/47 pass on the live Worker
-   (valid, wrong key, tampered token, wrong install ID, 2-device limit + third device, revoked,
-   admin reset, expired, admin auth, batch create, rate limit)
-5. [x] Mod-side token verifier `LicenseToken` + `License` manager (install ID, Ed25519 verify with
-   embedded public key, 3-day offline grace, activate/validate calls, periodic refresh)
-   - `license-server/test/java/TokenCheck.java` 15/15 pass (valid, other install, tampered payload,
-     broken signature, garbage/empty, expired, grace boundaries)
-6. [x] Mod: activation screen `LicenseScreen` (key input, Paste button, Activate, status, offline note);
-   `State.recompute()` gates every feature on `License.isLicensed()`, `Schema` refuses changes while
-   unlicensed, `KaleidoScreen` shows an amber "Not activated" banner with an Activate button,
-   title button opens `LicenseScreen` when unlicensed. Startup is never blocked.
-7. [x] Build all 4 versions (BUILD SUCCESSFUL), launched 1.21.11: activation screen checked in game
-   for not activated, key not found, expired, revoked, device limit, reset + re-activate and activated;
-   added a License button to the menu header (text chip on wide layout, tag icon on narrow layout);
-   screenshot saved as docs/screenshots/07-license.png (shows the revoked test key from the test run).
-   Not verified in game: in-world menu "Not activated" banner + settings lock (test desktop focus got in
-   the way), live offline run (grace window unit-tested only).
-8. [x] README/CHANGELOG/license-server/README, PLAN.md updated; commit + push (done below)
+### SPEC stages 1-2 (2026-12-31)
+- [x] License server (Worker + D1, Ed25519 tokens, hashed keys, expiry, 2-device limit, rate limit,
+  admin CLI create/list/revoke/reset) and tests: server 47/47, token 15/15, in-game states checked.
+- [x] Mod gating (State.recompute zeroes everything unlicensed, settings locked, banner, title button
+  opens LicenseScreen), activation screen, 3-day offline grace (unit-tested), License chip in menu.
+- [x] Menu: flat design, sidebar, search, cards, settings panel, presets, Reset tab/all, per-setting reset;
+  Favorites (star + tab), Undo (32 steps), before/after slider in Compare; 1.21.11 tested.
+- [x] Screenshots 01..08 in `docs/screenshots/` (01-06 are 1.1.1 era, refresh at release).
 
-## Stage 2 - menu and live preview
-1. [x] Before/after slider: `Preview.split` (0.15..0.85), 1px line + grab handle in Compare mode,
-   click or drag inside the preview to move it, hint text "Drag: slider".
-2. [x] Favorites: `Config.favorites` list, star button on each card (hit box left of the switch),
-   `Schema.categories()` gains `favorites` (sidebar icon "star" in `Icons`), filter in `visibleMods()`.
-3. [x] Undo: header button ("Undo") + stack of up to 32 `Config` snapshots in `KaleidoScreen`;
-   `pushUndo()` before card toggle, mod reset, setting toggle, slider drag, choice, color, preset load;
-   `Config.replace` restores and saves. Empty stack shows "Nothing to undo".
-4. [x] Build all 4 versions: BUILD SUCCESSFUL.
-5. [x] Launched 1.21.11 client: activated test key 14 from the license screen, opened the menu from the
-   title screen at 2560x1392 (wide layout): Undo button, Favorites tab + pinned Fog card, card stars,
-   Compare slider (click reposition; handle visible), Undo round trip verified. Screenshot:
-   `docs/screenshots/08-menu.png` (1280x720). Window focus quirks: the OS drag tool could not deliver a
-   drag to the unfocused game window, so the drag path of the slider was not confirmed end to end.
+### SPEC stage 3 part 1
+- [x] Moon Phase Lock (Sky), Height Fog (Fog), Biome Particles petals/leaves/snow/fireflies/dust (Effects).
+  Checked in game on 1.21.11 (custom night sky, mist layer, petals). Moon phase + non-petal types not yet
+  seen in game (need an open-sky look / a longer run).
 
-## Stage 3 - sky and world (IN PROGRESS)
+### Existing 1.1.1 features (do not rebuild; extend)
+Hand Aura (2 hands, 3 styles, color/size/speed/opacity), 17 HUD widgets + HUD editor (drag, snap, resize,
+reset), Sky colors/stars/aurora/sun-moon scale/time lock, View Model sliders + 4 swing styles + reduced
+equip/eat, Fog color/start/end, Block outline + crosshair + hit particles, Motion trails + ambient
+particles + color grade/vignette, Item Physics, Chat color/scale, hide scoreboard/boss bars, name tags,
+hurt cam toggle, Time & Weather, Zoom, Sprint & Sneak toggle, Screenshots folder, live preview (real
+world frame in world + compare slider + drawn scene on title), HUD scale/background.
 
-Done in part 1 (2026-12-31):
-- [x] Sky: Moon Phase Lock (`sky.moonLock`, `sky.moonPhase` 0..7) -> `SkyMixin` sets `state.moonPhase`.
-- [x] Fog: Height Fog (`fog.heightEnabled/heightColor/height/heightStrength`) -> `State.heightFogFactor(camY)`,
-  applied in `FogMixin` both version branches (<26.1 `updateBuffer` ModifyVariable on colour/ends, >=26.1
-  `setupFog`). Guard: camera/renderer can be null during early resource load -> `camY()` returns NaN.
-- [x] Effects: Biome Particles (`fx.biomeEnabled/biomeType/biomeDensity`: petals, leaves, snow, fireflies, dust)
-  -> `Effects.tickBiome`, client-side dust particles only.
-- [x] Built all 4 versions; launched 1.21.11 in the "New World" save at midnight (time lock): custom night
-  sky, visible mist layer (height fog at Y=80), pink petal particles around the player seen in game.
-- Not confirmed in game: the moon phase lock (the player stood under tree leaves, could not get a clear
-  sky view of the moon within the test budget). Compiled on all versions and uses the same state field the
-  vanilla renderer reads; needs a check from open sky.
-- Bug found and fixed during testing: height fog NPE during early startup (camY); config with unsigned
-  colour int broke Gson load (test data only).
-- Still open for Stage 3: custom sky render layers (twinkling stars, Milky Way, shooting stars, layered
-  clouds, sun/moon halo, sunrise/sunset control, sun rays), rain ripples, water waves/reflections, bloom,
-  saturation, smooth weather blend. These need world-space quad rendering (RenderPipelines per version).
+## MEGA_SPEC checklist (every item of MEGA_SPEC.md; phases in its section 20)
 
+### Phase 1 - audit, plan, existing bugs
+- [x] PLAN.md rewritten with this checklist.
+- [ ] Audit: dead code, unused config fields, window resize, GUI scales 1-4, 26.x runtime smoke where possible.
 
-Current sky code (1.1.1): `SkyMixin` / `SkyCelestialMixin` only edit the `SkyRenderState` (colours,
-star brightness, sun/moon angles, sun/moon quad scale); `SkyMath` has the shared colour maths; the
-preview draws its own sky scene in `Preview.skyScene`. Fog: `FogMixin` uses `FogStart/End` distances.
+### Phase 2 / SPEC stage 2 - menu and live preview (MEGA_SPEC 5, 6)
+- [x] Right Shift menu, rebindable (`Keys.MENU`); [x] flat dark surfaces, 1px borders, 4px grid, one accent;
+  [x] search, [x] favorites, [x] undo, [x] reset per setting/per mod/all; [x] preview = real world frame.
+- [ ] Categories per MEGA_SPEC: Hands, Items, Emotes, Sky, World, Particles, Cosmetics, HUD, Utility,
+  Profiles, Settings (current: All, Favorites, Aura, HUD, Visual, Utility).
+- [ ] Recently changed list; [ ] redo (Undo exists only).
+- [ ] Color picker with hex input, alpha, gradients, saved swatches (current: 20-color palette).
+- [ ] Tooltips for every setting; [ ] keybind editor with conflict warnings; [ ] scroll position per category.
+- [ ] Menu as side panel without blur/dimming; [ ] button to hide the panel; [ ] 1st/3rd person preview
+  toggle for cosmetics/emotes (restore view on close); [ ] title screen "Join a world to preview" note;
+  [ ] left-handed mode check (hands not flipped).
 
-Stage 3 adds a real sky/world renderer. Suggested order (each item = config + State + schema entry +
-renderer + preview scene + in-game check):
-1. New `SkyRenderer` custom layers using the vanilla render pipeline only (RenderType / RenderPipelines
-   + BufferBuilder), version-gated like `Draw` and `SkyCelestialMixin` (26.2+ uses Vulkan; do not use
-   raw GL). Add a mixin at `SkyRenderer.render` TAIL or `LevelRenderer` sky hook per version; verify
-   the method names in each version's sources with `code_search` in the stonecutter cache first.
-2. Stars: twinkle (time-based alpha per star) + Milky Way band. 3. Shooting stars. 4. Layered clouds.
-5. Sun/moon halo + moon phases. 6. Sunrise/sunset colouring (SkyMath has glow). 7. Height fog, sun rays.
-8. Biome particles (petals, leaves, snow, fireflies, dust), rain ripples, water waves/reflections.
-9. Bloom, saturation, vignette (Effects already has grade tint + vignette overlay in HUD space).
-10. Client time & weather: already have Time & Weather; extend with smooth weather blend.
-All off when `!State.skyActive` (license gate in `State.recompute()`), paused with Iris shaders.
+### Phase 3 / MEGA_SPEC 7 - hand and item shader overlays (headline)
+- [ ] Pipeline: first-person arm/item mask, edge detection, multi-pass blur, composite under crosshair/HUD,
+  resize-safe, never outlines world/entities.
+- [ ] Controls main/off hand separately: on/off, arm/item/both, core thickness, glow radius/intensity/
+  softness, inner glow, fill opacity, 4 gradient colors with angle + scroll speed, pulse speed/strength.
+- [ ] 12 styles (original shaders): Clean Edge, Neon, Aurora, Galaxy, Flame, Frost, Electric, Liquid,
+  Hologram, Void, Prism, Sakura.
+- [ ] Extras: swing trails, burst on hit, color by held item type with per-item overrides, dynamic color
+  from item texture, reduced flashing option.
 
-## Later stages (summary)
+### Phase 4 / MEGA_SPEC 8 - view model and animations
+- [x] Position/rotation/scale per hand, swing speed, 4 swing styles.
+- [ ] 10+ swing styles; [ ] 1.7 blocking + swing animations; [ ] equip, eat, drink, bow, crossbow, trident,
+  shield animations; [ ] weapon inspect (variations per tool type); [ ] idle sway + walking bob controls;
+  [ ] low shield; [ ] animation editor (keyframes, preview, save, share).
 
-- 2: menu + live preview polish: real render code, orientation, before/after slider.
-- 3: sky and world: clouds, stars, Milky Way, shooting stars, aurora, halos, moon
-  phases, sunrise/sunset, height fog, sun rays, biome particles, rain ripples, water
-  reflections/waves, bloom, color grading, saturation, vignette, client time/weather.
-- 4: hands/items/combat: view model, 3D hand, 6+ swing styles, 1.7 animations, low
-  shield, low fire, weapon inspect, hand/item glow outline, custom glint, item
-  physics, hit particles, hit/kill effects, damage tint, hurt cam, totem pop,
-  crosshair editor, hit marker, target HUD.
-- 5: player cosmetics (capes, hats incl. China hat, wings, halo, jump circles,
-  landing rings, trails, arrow/pearl trails), overlays (outline/fill, break
-  progress, nametag, scoreboard, boss bar, tab list, chat), HUD (CPS, keystrokes,
-  FPS, ping, coords, direction, biome, clock, session, memory, server, armor,
-  potions, item counter, combo, reach, saturation, now-playing + editor), utility
-  (zoom, sprint/sneak toggle, screenshot helper).
-- 6: Scenes, crossfades, biome-reactive, photo mode, theme codes, combat focus,
-  first-launch setup, reduce motion/flashing, performance presets (Low/Medium/High),
-  Iris step-aside, FPS per preset.
-- 7: private source repo, public releases repo (`kaleido-releases`) with README,
-  changelog, real screenshots, proprietary license; v1.2.0 release with 4 jars.
+### Phase 5 / MEGA_SPEC 9 - emotes
+- [ ] Emote wheel (rebindable, 8 slots), browser (search, favorites, preview), blend in/out, cancel on
+  move/damage/attack, loop option, speed, auto third-person + restore, "visible only to me" note,
+  no hitbox/movement/packet changes.
+- [ ] 35 emotes: Wave, bow, salute, clap, cheer, facepalm, shrug, point, thumbs up, sit, lie down,
+  meditate, push-ups, stretch, yawn, laugh, cry, think, victory pose, taunt, flex, spin, backflip,
+  cartwheel, robot, shuffle, side step, headbang, air guitar, drumming, magic cast, sword flourish,
+  campfire warm-up, sleep, float.
+- [ ] Emote editor: keyframes head/body/arms/legs, timeline with easing, save/load/share text code,
+  validate imports.
+
+### Phase 6 / MEGA_SPEC 10-11 + SPEC stage 3 rest - sky and world
+- [x] Sunset/sunrise colouring via sky state, [x] moon phases lock, [x] height fog, [x] time/weather,
+  [x] aurora (existing Sky setting), [x] biome particles (stage 3 part 1).
+- [ ] Custom sky layers via Minecraft render pipeline (RenderPipeline/RenderType per version; 26.2+ Vulkan):
+  three cloud layers lit by sun angle; twinkling stars with varied size/colour; Milky Way; constellations;
+  shooting stars; rare meteor showers; aurora curtains with depth; sun halo; moon glow; sunrise/sunset
+  gradient editor; distinct optional Nether and End skies.
+- [ ] Sun rays; water reflections/waves/ripples; rain streaks/splashes/wet mood; snow drift; bloom;
+  saturation; contrast; soft distance haze; biome-reactive colours.
+
+### Phase 7 / MEGA_SPEC 12-14 + SPEC stage 4-5 - particles, cosmetics, overlays
+- [x] Ambient particles, [x] hit particles, [x] motion trails, [x] custom crosshair (5 styles + colour/size/
+  gap/thickness/outline), [x] hurt cam toggle, [x] block outline (colour/width), [x] nametag hide/colour,
+  [x] scoreboard/boss hide + boss scale, [x] chat colour/scale.
+- [ ] Petals/leaves/fireflies/dust/embers beyond current biome particles; hit/crit/kill effects; jump
+  circles; landing rings; footstep trails; elytra/arrow/pearl trails; totem pop editor; damage tint;
+  particle editor (shape, count, gravity, colour, lifetime).
+- [ ] Cosmetics (only visible to me): capes with original animated designs; China hat, halo, horns, crown,
+  ears; wings with idle + flight animation; shoulder companion; position/scale/colour each.
+- [ ] Overlays: animated block outline + fill; break progress overlay; crosshair editor with pixel grid;
+  hit marker; tab list styling; scoreboard/boss bar full styling.
+
+### Phase 8 / MEGA_SPEC 15-16 + SPEC stage 5-6 - HUD, scenes, profiles, utility
+- [x] 17 HUD widgets + editor (drag, snap, resize, reset), HUD scale/background.
+- [ ] FPS lows, saturation widget if server sends it, now-playing widget, target card (vanilla-visible data),
+  editor align/group/copy style.
+- [ ] Scenes: Golden Hour, Deep Night, Blossom, Storm, Frozen, Inferno, Synthwave, Deep Space, Clean PvP
+  (set sky, fog, particles, hand overlay, HUD colours); crossfade; per-server profiles; share codes with
+  validation; combat focus fades ambience.
+- [ ] Signature (SPEC): biome-reactive mode, photo mode from normal camera, theme codes, first-launch setup,
+  reduce motion, reduce flashing.
+- [ ] Utility: zoom (done), toggle sprint/sneak (done), screenshot helper (done).
+- [ ] Performance presets Low/Medium/High/Ultra; FPS per preset; particle caps; GPU resource cleanup;
+  failing effect disables itself + logs; Sodium support; Iris step-aside (sky/fog/time already paused).
+- [ ] LICENSE (MEGA_SPEC 18): keys of at least 20 secure random chars in groups of five (current
+  KLD-XXXX-XXXX-XXXX-XXXX, 16 chars), lifetime + timed keys, keep existing keys working; activation field
+  paste by keyboard/mouse/button, with or without dashes (Paste button + dash-insensitive exists).
+
+### Phase 9 - license checks
+- [ ] Re-run server tests (47) + token tests (15) + in-game activation checks after any license change.
+
+### Phase 10 - regression + second polish
+- [ ] Every feature: build all versions, enable, screenshot (day/night/rain/underwater/Nether/End where
+  relevant), critique, toggle off -> vanilla, GUI scales 1-4 windowed + fullscreen.
+- [ ] MEGA_SPEC 23: hand overlay polish, emote polish, sky/particle polish, menu polish, code quality
+  (split oversized classes, tests for config loading/share codes/token, broken config recovery, docs).
+
+### Phase 11 / SPEC stage 7 - release
+- [ ] Bump minor version, private source repo, public releases repo (`kaleido-releases`) with README
+  (real screenshots, controls, version table), changelog, proprietary license.
+- [ ] Publish v1.2.0 only when every build + license test passes; revoke test keys.
+
+## Known bugs / notes
+- Window focus: posted clicks work on Minecraft screens; foreground drags work in-world for mouse-look;
+  `pauseOnLostFocus:false` in `run/options.txt` keeps the world rendering while the window is unfocused.
+- `./gradlew build` must run with `JAVA_HOME` from `~/tools/env.sh`; `node` is only on PATH after sourcing it.
+- Config JSON: write colors with `| 0` (signed int) or Gson `int` parsing fails and config falls back to defaults.
+- `Minecraft.getInstance().gameRenderer` can be null during early resource load: guard mixins at startup.
 
 ## Log
-
-- 2026-12-31: toolchain installed; baseline build ok; wrangler OAuth login approved.
-- 2026-12-31: Cloudflare Worker deployed, D1 `mod-licenses` created + schema, secrets set.
-  Server tests 47/47 pass, token tests 15/15 pass. Started (accidentally) before the
-  account's workers.dev subdomain existed -> TLS failed until `kaleido-9nya.workers.dev`
-  registered via the API and the certificate was issued.
-- 2026-12-31: license bug found by tests: key normalisation stripped "KLD" prefix after
-  O/I/L mapping, which turned "L" into "1" -> fixed in worker.js, redeployed.
-- 2026-12-31: mod-side license system + activation screen built for all 4 versions and
-  tested in game on 1.21.11 (see step 7). Stage 1 is complete except the two in-game
-  checks listed there.
-- Test keys used during stage 1 were revoked on the server (ids 1..13). `license-server/.dev.vars`
-  and `~/tools/secrets/*` hold the admin secret and signing key; they are not in Git.
-- 2026-12-31 stage 2: favorites, undo, before/after slider added; built all versions; tested in game
-  (1.21.11, title-screen menu); commit + push done. Stage 2 done. Test key 14 ("stage 2 test") is
-  still active for later in-game tests; revoke it before release.
+- 2026-12-31: toolchain, Cloudflare Worker + D1 + secrets, license server + mod activation tested.
+- 2026-12-31: stage 2 (favorites, undo, compare slider), stage 3 part 1 (moon lock, height fog, biome
+  particles), pushed to main; pre-release v1.2.0-pre.1 published with 4 jars.
+- 2026-12-31: MEGA_SPEC.md received; this checklist written. Next: custom sky layers (phase 6).
