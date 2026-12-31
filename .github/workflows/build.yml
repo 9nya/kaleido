@@ -43,7 +43,7 @@ jobs:
         run: |
           mkdir -p artifacts
           for v in 1.21.11 26.1.2 26.2 26.3; do
-            cp "versions/$v/build/libs/kaleido-1.0.0+$v.jar" artifacts/
+            cp "versions/$v/build/libs/kaleido-1.1.0+$v.jar" artifacts/
           done
           ls -l artifacts
 
