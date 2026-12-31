@@ -15,6 +15,7 @@ public final class State {
     public static float skyStarDensity, skyAurora, skySunScale, skyMoonScale, skyHorizonBlend;
     public static int skySunsetColor;
     public static float skySunsetStrength;
+    public static boolean skyMilkyWay, skyTwinkle;
     public static boolean skyMoonLock;
     public static int skyMoonPhase;
     /** Client-side time override (Time & Weather mod, uses the sky time slider). */
@@ -115,6 +116,8 @@ public final class State {
         skyHorizonBlend = c.sky.horizonBlend;
         skySunsetColor = c.sky.sunsetColor;
         skySunsetStrength = c.sky.sunsetStrength;
+        skyMilkyWay = c.sky.milkyWay;
+        skyTwinkle = c.sky.twinkle;
         skyMoonLock = c.sky.moonLock;
         skyMoonPhase = c.sky.moonPhase;
         timeOverride = c.sky.timeOverride && !irisShaders;

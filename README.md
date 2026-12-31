@@ -40,7 +40,7 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 | --- | --- | --- |
 | Aura | **Hand Aura** | Particle aura around the first-person hands. Separate main hand and off hand toggles, each with its own style (Embers, Orbit, Motes), color, size, speed and opacity. |
 | HUD | **HUD** | 17 widgets: FPS, CPS left, CPS right (rolling 1-second window), keystrokes, ping, coordinates, direction, biome, clock, session timer, memory, server address, armor status, potion effects, item counter, combo, reach display (past hits only). Background toggle, HUD scale, per-widget scale, and **Open HUD Editor**: drag (4px grid and edge snap), corner resize, right-click toggle, reset. |
-| Visual | **Sky** | Zenith and horizon colors, blend, sunset color and strength, star density and color, aurora, sun/moon size, visual time-of-day, moon phase lock (8 phases). |
+| Visual | **Sky** | Zenith and horizon colors, blend, sunset color and strength, star density and color, twinkling stars, Milky Way and constellations (1.21.11), aurora, sun/moon size, visual time-of-day, moon phase lock (8 phases). |
 | Visual | **View Model** | Main hand and off hand position, rotation, scale, swing speed and style, reduced equip/eat animations. |
 | Visual | **Fog** | Fog color, strength and start/end distance (never farther than vanilla), plus a height fog mist layer (color, world height, strength). |
 | Visual | **Outline & Crosshair** | Block outline color and width, crosshair style (color, size, gap, thickness, outline) and hit particles. |

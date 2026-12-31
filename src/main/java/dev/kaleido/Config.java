@@ -57,6 +57,8 @@ public final class Config {
         public float horizonBlend = 0.65f;
         public int sunsetColor = 0xFFFF8A4D;
         public float sunsetStrength = 0.7f;
+        public boolean milkyWay = true;
+        public boolean twinkle = true;
         public boolean moonLock = false;
         /** 0 Full Moon, 1 Waning Gibbous, 2 Third Quarter, 3 Waning Crescent, 4 New Moon, 5 Waxing Crescent, 6 First Quarter, 7 Waxing Gibbous. */
         public int moonPhase = 0;

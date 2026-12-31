@@ -258,6 +258,10 @@ public final class Schema {
                 () -> Config.get().sky.sunsetColor, v -> Config.get().sky.sunsetColor = (Integer) v, d.sky.sunsetColor);
         add(sky, "sky.sunsetStrength", "Sunset Strength", "%", Type.SLIDER, 0, 1, 0.05f, null, null,
                 () -> Config.get().sky.sunsetStrength, v -> Config.get().sky.sunsetStrength = (Float) v, d.sky.sunsetStrength);
+        add(sky, "sky.milkyWay", "Milky Way & Constellations", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().sky.milkyWay, v -> Config.get().sky.milkyWay = (Boolean) v, d.sky.milkyWay);
+        add(sky, "sky.twinkle", "Twinkling Stars", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().sky.twinkle, v -> Config.get().sky.twinkle = (Boolean) v, d.sky.twinkle);
         add(sky, "sky.moonLock", "Moon Phase Lock", "", Type.TOGGLE, 0, 0, 0, null, null,
                 () -> Config.get().sky.moonLock, v -> Config.get().sky.moonLock = (Boolean) v, d.sky.moonLock);
         add(sky, "sky.moonPhase", "Moon Phase", "", Type.CHOICE, 0, 7, 1,

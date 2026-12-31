@@ -104,7 +104,7 @@ world frame in world + compare slider + drawn scene on title), HUD scale/backgro
 - [ ] Emote editor: keyframes head/body/arms/legs, timeline with easing, save/load/share text code,
   validate imports.
 
-### Stage 3 sky layers - research notes (no code yet; start here on resume)
+### Stage 3 sky layers - status (1.21.11 done, 26.x port open; start here on resume)
 
 Checked with `javap` on the game jars (paths under Environment):
 - 1.21.11 `SkyRenderer`: `renderSunMoonAndStars(PoseStack, float, float, float, MoonPhase, float, float)`
@@ -123,11 +123,17 @@ Checked with `javap` on the game jars (paths under Environment):
   `CloudRenderer.prepare(int, CloudStatus, float, int, Vec3, long, float)` + `render(CloudStatus, RenderPass)`.
   Different in every version -> custom cloud layers are the hardest part.
 
-Plan: write `dev.kaleido.render.SkyLayers` (star/milky-way/shooting-star vertex data as a GpuBuffer,
-built once with the same layout as vanilla `buildStars()`), mixin at TAIL of `renderStars` (1.21.11) to
-open one extra pass with `RenderPipelines.STARS` and the same uniforms. Verify in game on 1.21.11 from
-open sky first; only then port the draw call to the 26.x RenderPass API, stonecutter-gated so 26.x still
-compiles while the port is open. Clouds, halos and sun rays need their own pipelines per version.
+DONE on 1.21.11: `dev.kaleido.render.SkyLayers` builds one static POSITION GpuBuffer (twinkle stars 90
+quads, Milky Way band 700, 8 constellations 48) and `SkyLayersMixin` (TAIL of `renderStars`) opens one
+extra pass with `RenderPipelines.STARS` and the same uniforms (`writeTransform`, `getSequentialBuffer(QUADS)`,
+`setVertexBuffer`, `setIndexBuffer`, `drawIndexed(0, 0, indexCount, 1)`). Tested in game on 1.21.11:
+log "Kaleido sky layers built: 833 quads, 4998 indices", stars seen in night sky, no errors. Config:
+`sky.milkyWay`, `sky.twinkle`. Whole class is stonecutter-gated `//? if <26.1`, so 26.x builds without it
+and shows vanilla stars only.
+
+OPEN: port the same draw call to 26.1.2 / 26.2 (`com.mojang.blaze3d` RenderPass) and 26.3
+(`com.mojang.renderpearl` RenderPass); then shooting stars (dynamic quads), meteor showers, halo, rays,
+cloud layers (own pipelines per version).
 
 ### Phase 6 / MEGA_SPEC 10-11 + SPEC stage 3 rest - sky and world
 - [x] Sunset/sunrise colouring: `sky.sunsetColor` + `sky.sunsetStrength` (SkyMath.sunsetBase, used by
@@ -135,7 +141,8 @@ compiles while the port is open. Clouds, halos and sun rays need their own pipel
   [x] moon phases lock, [x] height fog, [x] time/weather,
   [x] aurora (existing Sky setting), [x] biome particles (stage 3 part 1).
 - [ ] Custom sky layers via Minecraft render pipeline (RenderPipeline/RenderType per version; 26.2+ Vulkan):
-  three cloud layers lit by sun angle; twinkling stars with varied size/colour; Milky Way; constellations;
+  [x] twinkling stars, [x] Milky Way, [x] constellations (1.21.11 only, in game; 26.x port open);
+  [ ] three cloud layers lit by sun angle; varied star colour;
   shooting stars; rare meteor showers; aurora curtains with depth; sun halo; moon glow; sunrise/sunset
   gradient editor; distinct optional Nether and End skies.
 - [ ] Sun rays; water reflections/waves/ripples; rain streaks/splashes/wet mood; snow drift; bloom;
@@ -198,3 +205,7 @@ compiles while the port is open. Clouds, halos and sun rays need their own pipel
 - 2026-12-31: stage 3 increment 2: Sunset Color + Sunset Strength added (all 4 versions build OK);
   sky layer research notes added above (GpuBuffer/RenderPass findings for 1.21.11 and 26.x).
   Next increment: SkyLayers for 1.21.11 (twinkling stars / Milky Way / shooting stars) via RenderPipelines.STARS.
+- 2026-12-31 (autonomous): `SkyLayers` + `SkyLayersMixin` done for 1.21.11: twinkling stars, Milky Way
+  band, 8 constellations, config `sky.milkyWay` / `sky.twinkle`; seen in game (night sky, stars, no
+  errors; log "Kaleido sky layers built: 833 quads"). All 4 versions build. Next: 26.x port of the draw
+  call, then shooting stars / meteor showers, then next phase.
