@@ -629,7 +629,8 @@ public class KaleidoScreen extends Screen {
         String sid = selected().id;
         boolean rotatable = !("hud".equals(sid) || "chat".equals(sid) || "overlay".equals(sid) || "nameTags".equals(sid));
         if (rotatable) {
-            d.text(d.fit("Drag: rotate   Scroll: zoom", cw - 54), cx + 52, ry + 3, TEXT_MUTE);
+            String hint = preview.showingWorld(minecraft, sid) ? "Drag: pan   Scroll: zoom" : "Drag: rotate   Scroll: zoom";
+            d.text(d.fit(hint, cw - 54), cx + 52, ry + 3, TEXT_MUTE);
         }
 
         int ny = ry + 20;
@@ -892,8 +893,13 @@ public class KaleidoScreen extends Screen {
         return true;
     }
 
-    private boolean previewVisible() {
+    boolean previewVisible() {
         return previewW > 0 || narrowPreview;
+    }
+
+    /** True when the preview panel is on screen and its mod wants the real game frame. */
+    boolean wantsWorldPreview() {
+        return previewVisible() && preview.worldWanted(selected().id);
     }
 
     private void applySlider(Schema.Setting s, double mx, int tx, int tw) {
