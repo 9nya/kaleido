@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.state.level.SkyRenderState;
 //?}
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.MoonPhase;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -57,5 +58,11 @@ public class SkyMixin {
         //?}
 
         state.starBrightness = Mth.clamp(state.starBrightness * State.skyStarDensity, 0.0f, 2.0f);
+
+        // client-side moon phase (visual only, the world's own time and phase are untouched)
+        if (State.skyMoonLock) {
+            MoonPhase[] phases = MoonPhase.values();
+            state.moonPhase = phases[Mth.clamp(State.skyMoonPhase, 0, phases.length - 1)];
+        }
     }
 }

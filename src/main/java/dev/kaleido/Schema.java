@@ -254,6 +254,12 @@ public final class Schema {
                 () -> Config.get().sky.timeOverride, v -> Config.get().sky.timeOverride = (Boolean) v, d.sky.timeOverride);
         add(sky, "sky.timeOfDay", "Time of Day", "", Type.SLIDER, 0, 1, 0.01f, null, null,
                 () -> Config.get().sky.timeOfDay, v -> Config.get().sky.timeOfDay = (Float) v, d.sky.timeOfDay);
+        add(sky, "sky.moonLock", "Moon Phase Lock", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().sky.moonLock, v -> Config.get().sky.moonLock = (Boolean) v, d.sky.moonLock);
+        add(sky, "sky.moonPhase", "Moon Phase", "", Type.CHOICE, 0, 7, 1,
+                new String[]{"full", "waning_gibbous", "third_quarter", "waning_crescent", "new", "waxing_crescent", "first_quarter", "waxing_gibbous"},
+                new String[]{"Full", "Waning Gib.", "Third Qtr", "Waning Cres.", "New", "Waxing Cres.", "First Qtr", "Waxing Gib."},
+                () -> (float) Config.get().sky.moonPhase, v -> Config.get().sky.moonPhase = Math.round((Float) v), (float) d.sky.moonPhase);
         list.add(sky);
 
         // ------------------------------------------------------------ View Model
@@ -311,6 +317,14 @@ public final class Schema {
                 () -> Config.get().fog.start, v -> Config.get().fog.start = (Float) v, d.fog.start);
         add(fog, "fog.end", "Fog End", " blocks", Type.SLIDER, 8, 512, 1, null, null,
                 () -> Config.get().fog.end, v -> Config.get().fog.end = (Float) v, d.fog.end);
+        add(fog, "fog.heightEnabled", "Height Fog", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().fog.heightEnabled, v -> Config.get().fog.heightEnabled = (Boolean) v, d.fog.heightEnabled);
+        add(fog, "fog.heightColor", "Height Fog Color", "", Type.COLOR, 0, 0, 0, null, null,
+                () -> Config.get().fog.heightColor, v -> Config.get().fog.heightColor = (Integer) v, d.fog.heightColor);
+        add(fog, "fog.height", "Height Fog Level", " blocks", Type.SLIDER, -64, 320, 1, null, null,
+                () -> Config.get().fog.height, v -> Config.get().fog.height = (Float) v, d.fog.height);
+        add(fog, "fog.heightStrength", "Height Fog Strength", "%", Type.SLIDER, 0, 1, 0.05f, null, null,
+                () -> Config.get().fog.heightStrength, v -> Config.get().fog.heightStrength = (Float) v, d.fog.heightStrength);
         list.add(fog);
 
         // ------------------------------------------------------------ Target
@@ -361,13 +375,14 @@ public final class Schema {
         Mod fx = new Mod("effects", "Effects", "visual", "fx",
                 () -> {
                     Config.Effects e = Config.get().effects;
-                    return e.trailsEnabled || e.ambientEnabled || e.gradeEnabled;
+                    return e.trailsEnabled || e.ambientEnabled || e.gradeEnabled || e.biomeEnabled;
                 },
                 v -> {
                     Config.Effects e = Config.get().effects;
                     e.trailsEnabled = v;
                     e.ambientEnabled = v;
                     e.gradeEnabled = v;
+                    e.biomeEnabled = v;
                 },
                 () -> { Config.get().effects = new Config.Effects(); State.recompute(); });
         add(fx, "fx.trailsEnabled", "Motion Trails", "", Type.TOGGLE, 0, 0, 0, null, null,
@@ -390,6 +405,13 @@ public final class Schema {
                 () -> Config.get().effects.gradeStrength, v -> Config.get().effects.gradeStrength = (Float) v, d.effects.gradeStrength);
         add(fx, "fx.gradeVignette", "Vignette", "%", Type.SLIDER, 0, 1, 0.05f, null, null,
                 () -> Config.get().effects.gradeVignette, v -> Config.get().effects.gradeVignette = (Float) v, d.effects.gradeVignette);
+        add(fx, "fx.biomeEnabled", "Biome Particles", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().effects.biomeEnabled, v -> Config.get().effects.biomeEnabled = (Boolean) v, d.effects.biomeEnabled);
+        add(fx, "fx.biomeType", "Particle Type", "", Type.CHOICE, 0, 4, 1,
+                new String[]{"petals", "leaves", "snow", "fireflies", "dust"}, new String[]{"Petals", "Leaves", "Snow", "Fireflies", "Dust"},
+                () -> (float) Config.get().effects.biomeType, v -> Config.get().effects.biomeType = Math.round((Float) v), (float) d.effects.biomeType);
+        add(fx, "fx.biomeDensity", "Particle Density", "x", Type.SLIDER, 0.2f, 3.0f, 0.1f, null, null,
+                () -> Config.get().effects.biomeDensity, v -> Config.get().effects.biomeDensity = (Float) v, d.effects.biomeDensity);
         list.add(fx);
 
         // ------------------------------------------------------------ Item Physics

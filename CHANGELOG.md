@@ -7,6 +7,11 @@
 - Favorites: star button on every mod card, and a new Favorites entry at the top of the category sidebar. Pinned mods are saved.
 - Undo: new header button that steps back through the last 32 changes (mod switches, settings toggles, sliders, choices, colors, resets, loaded presets).
 
+### Sky and world (Stage 3, part 1)
+- **Moon Phase Lock** (Sky): fixes the drawn moon phase on the client to Full, Waning Gibbous, Third Quarter, Waning Crescent, New, Waxing Crescent, First Quarter or Waxing Gibbous. Only what you see changes; world time and the server's moon phase are untouched.
+- **Height Fog** (Fog): a mist layer at a chosen world height. Thickest when the camera is inside the layer, fades out about 20 blocks above or below. Own color and strength. Paused while an Iris shader pack is active.
+- **Biome Particles** (Effects): client-side particles around the player: Petals, Leaves, Snow, Fireflies or Dust, with a density slider. Only spawns on your client.
+
 ### License system
 - New Cloudflare Worker + D1 license server in `license-server/` (Ed25519 signed tokens, SHA-256 hashed keys, expiry, 2-device limit, rate limiting, admin create / list / revoke / reset, `admin.js` CLI). See `license-server/README.md`.
 - New activation screen (**License**): key field with Paste, Activate / Check license now, clear status messages and an offline note. The Kaleido button on the title screen opens it while the mod is not activated; the menu header has a License button (wide layout) or icon (narrow layout) and shows an amber "Not activated" banner while unlicensed.

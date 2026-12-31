@@ -13,6 +13,8 @@ public final class State {
     public static boolean skyActive;
     public static int skyTop, skyHorizon, skyStarColor;
     public static float skyStarDensity, skyAurora, skySunScale, skyMoonScale, skyHorizonBlend;
+    public static boolean skyMoonLock;
+    public static int skyMoonPhase;
     /** Client-side time override (Time & Weather mod, uses the sky time slider). */
     public static boolean timeOverride;
     public static float skyTime;
@@ -21,6 +23,16 @@ public final class State {
     public static boolean fogActive;
     public static int fogColor;
     public static float fogStrength, fogStart, fogEnd;
+    public static boolean fogHeightOn;
+    public static int fogHeightColor;
+    public static float fogHeightY, fogHeightStrength;
+
+    /** 0 above the layer, 1 in the middle of the mist layer; already multiplied by the strength. */
+    public static float heightFogFactor(double cameraY) {
+        if (!fogHeightOn || Double.isNaN(cameraY)) return 0.0f;
+        float k = 1.0f - Math.abs((float) cameraY - fogHeightY) / 20.0f;
+        return Mth.clamp(k, 0.0f, 1.0f) * fogHeightStrength;
+    }
 
     // outline + crosshair + hit particles
     public static boolean outlineActive;
@@ -35,6 +47,9 @@ public final class State {
 
     // effects
     public static boolean trailsActive, ambientActive, gradeActive;
+    public static boolean biomeParticles;
+    public static int biomeParticlesType;
+    public static float biomeParticlesDensity;
     public static int trailColor, ambientColor, gradeTint;
     public static float trailIntensity, ambientDensity, gradeStrength, gradeVignette;
     public static boolean zoomEnabled;
@@ -96,6 +111,8 @@ public final class State {
         skySunScale = c.sky.sunScale;
         skyMoonScale = c.sky.moonScale;
         skyHorizonBlend = c.sky.horizonBlend;
+        skyMoonLock = c.sky.moonLock;
+        skyMoonPhase = c.sky.moonPhase;
         timeOverride = c.sky.timeOverride && !irisShaders;
         skyTime = c.sky.timeOfDay;
 
@@ -104,6 +121,10 @@ public final class State {
         fogStrength = c.fog.strength;
         fogStart = c.fog.start;
         fogEnd = c.fog.end;
+        fogHeightOn = c.fog.heightEnabled && !irisShaders;
+        fogHeightColor = c.fog.heightColor;
+        fogHeightY = c.fog.height;
+        fogHeightStrength = c.fog.heightStrength;
 
         outlineActive = c.target.outlineEnabled;
         outlineColor = c.target.outlineColor;
@@ -126,6 +147,9 @@ public final class State {
         ambientActive = c.effects.ambientEnabled;
         ambientColor = c.effects.ambientColor;
         ambientDensity = c.effects.ambientDensity;
+        biomeParticles = c.effects.biomeEnabled;
+        biomeParticlesType = c.effects.biomeType;
+        biomeParticlesDensity = c.effects.biomeDensity;
         gradeActive = c.effects.gradeEnabled;
         gradeTint = c.effects.gradeTint;
         gradeStrength = c.effects.gradeStrength;
@@ -224,6 +248,9 @@ public final class State {
             skyActive = false;
             timeOverride = false;
             fogActive = false;
+            fogHeightOn = false;
+            skyMoonLock = false;
+            biomeParticles = false;
             outlineActive = false;
             crosshairActive = false;
             hitActive = false;

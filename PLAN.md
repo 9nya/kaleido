@@ -22,7 +22,7 @@ Update it after every stage and after each finished step.
 | --- | --- | --- |
 | 1 | License server and activation screen | DONE (2 in-game checks open, see log) |
 | 2 | Menu and live preview | DONE |
-| 3 | Sky and world | not started |
+| 3 | Sky and world | IN PROGRESS (part 1 done: moon phase, height fog, biome particles) |
 | 4 | Hands, items and combat cosmetics | not started |
 | 5 | Player cosmetics, overlays, HUD and utility | not started |
 | 6 | Signature features and performance | not started |
@@ -75,6 +75,44 @@ Steps:
    Compare slider (click reposition; handle visible), Undo round trip verified. Screenshot:
    `docs/screenshots/08-menu.png` (1280x720). Window focus quirks: the OS drag tool could not deliver a
    drag to the unfocused game window, so the drag path of the slider was not confirmed end to end.
+
+## Stage 3 - sky and world (IN PROGRESS)
+
+Done in part 1 (2026-12-31):
+- [x] Sky: Moon Phase Lock (`sky.moonLock`, `sky.moonPhase` 0..7) -> `SkyMixin` sets `state.moonPhase`.
+- [x] Fog: Height Fog (`fog.heightEnabled/heightColor/height/heightStrength`) -> `State.heightFogFactor(camY)`,
+  applied in `FogMixin` both version branches (<26.1 `updateBuffer` ModifyVariable on colour/ends, >=26.1
+  `setupFog`). Guard: camera/renderer can be null during early resource load -> `camY()` returns NaN.
+- [x] Effects: Biome Particles (`fx.biomeEnabled/biomeType/biomeDensity`: petals, leaves, snow, fireflies, dust)
+  -> `Effects.tickBiome`, client-side dust particles only.
+- [x] Built all 4 versions; launched 1.21.11 in the "New World" save at midnight (time lock): custom night
+  sky, visible mist layer (height fog at Y=80), pink petal particles around the player seen in game.
+- Not confirmed in game: the moon phase lock (the player stood under tree leaves, could not get a clear
+  sky view of the moon within the test budget). Compiled on all versions and uses the same state field the
+  vanilla renderer reads; needs a check from open sky.
+- Bug found and fixed during testing: height fog NPE during early startup (camY); config with unsigned
+  colour int broke Gson load (test data only).
+- Still open for Stage 3: custom sky render layers (twinkling stars, Milky Way, shooting stars, layered
+  clouds, sun/moon halo, sunrise/sunset control, sun rays), rain ripples, water waves/reflections, bloom,
+  saturation, smooth weather blend. These need world-space quad rendering (RenderPipelines per version).
+
+
+Current sky code (1.1.1): `SkyMixin` / `SkyCelestialMixin` only edit the `SkyRenderState` (colours,
+star brightness, sun/moon angles, sun/moon quad scale); `SkyMath` has the shared colour maths; the
+preview draws its own sky scene in `Preview.skyScene`. Fog: `FogMixin` uses `FogStart/End` distances.
+
+Stage 3 adds a real sky/world renderer. Suggested order (each item = config + State + schema entry +
+renderer + preview scene + in-game check):
+1. New `SkyRenderer` custom layers using the vanilla render pipeline only (RenderType / RenderPipelines
+   + BufferBuilder), version-gated like `Draw` and `SkyCelestialMixin` (26.2+ uses Vulkan; do not use
+   raw GL). Add a mixin at `SkyRenderer.render` TAIL or `LevelRenderer` sky hook per version; verify
+   the method names in each version's sources with `code_search` in the stonecutter cache first.
+2. Stars: twinkle (time-based alpha per star) + Milky Way band. 3. Shooting stars. 4. Layered clouds.
+5. Sun/moon halo + moon phases. 6. Sunrise/sunset colouring (SkyMath has glow). 7. Height fog, sun rays.
+8. Biome particles (petals, leaves, snow, fireflies, dust), rain ripples, water waves/reflections.
+9. Bloom, saturation, vignette (Effects already has grade tint + vignette overlay in HUD space).
+10. Client time & weather: already have Time & Weather; extend with smooth weather blend.
+All off when `!State.skyActive` (license gate in `State.recompute()`), paused with Iris shaders.
 
 ## Later stages (summary)
 

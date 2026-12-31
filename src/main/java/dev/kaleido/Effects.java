@@ -35,6 +35,7 @@ public final class Effects {
         }
         if (State.trailsActive) tickTrails(mc, level, player);
         if (State.ambientActive) tickAmbient(level, player);
+        if (State.biomeParticles) tickBiome(level, player);
         if (!State.trailsActive && !State.ambientActive) LAST_POS.clear();
     }
 
@@ -82,6 +83,42 @@ public final class Effects {
             double vy = 0.01 + RANDOM.nextDouble() * 0.025;
             double vz = (RANDOM.nextDouble() - 0.5) * 0.02;
             level.addParticle(new DustParticleOptions(color, 0.35f + 0.35f * RANDOM.nextFloat()), rx, ry, rz, vx, vy, vz);
+        }
+    }
+
+    private static float biomeAccum;
+
+    /** Client-side biome particles around the player: petals, leaves, snow, fireflies or dust. */
+    private static void tickBiome(ClientLevel level, LocalPlayer player) {
+        biomeAccum += 0.9f * State.biomeParticlesDensity;
+        int n = Math.min(4, (int) biomeAccum);
+        biomeAccum -= (int) biomeAccum;
+        int type = State.biomeParticlesType;
+        for (int i = 0; i < n; i++) {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = 2.0 + RANDOM.nextDouble() * 9.0;
+            double x = player.getX() + Math.cos(ang) * dist;
+            double z = player.getZ() + Math.sin(ang) * dist;
+            double y = player.getY() + (RANDOM.nextDouble() - 0.25) * 5.0;
+            double jx = (RANDOM.nextDouble() - 0.5);
+            double jz = (RANDOM.nextDouble() - 0.5);
+            switch (type) {
+                case 0 -> // petals: pink, slow fall, soft drift
+                        level.addParticle(new DustParticleOptions(RANDOM.nextBoolean() ? 0xF7A8C8 : 0xFBD0E0, 0.9f + RANDOM.nextFloat() * 0.3f),
+                                x, y + 2.5, z, jx * 0.06, -0.035 - RANDOM.nextDouble() * 0.03, jz * 0.06);
+                case 1 -> // leaves: orange / brown, faster tumble
+                        level.addParticle(new DustParticleOptions(RANDOM.nextBoolean() ? 0xD9822B : 0xB5651D, 1.0f + RANDOM.nextFloat() * 0.3f),
+                                x, y + 3.0, z, jx * 0.12, -0.05 - RANDOM.nextDouble() * 0.04, jz * 0.12);
+                case 2 -> // snow: white, slow and calm
+                        level.addParticle(new DustParticleOptions(0xF2F7FF, 0.7f + RANDOM.nextFloat() * 0.2f),
+                                x, y + 3.0, z, jx * 0.03, -0.04 - RANDOM.nextDouble() * 0.03, jz * 0.03);
+                case 3 -> // fireflies: warm yellow-green motes low around the player, drifting up
+                        level.addParticle(new DustParticleOptions(RANDOM.nextBoolean() ? 0xE8F26B : 0xB8F05A, 0.5f + RANDOM.nextFloat() * 0.15f),
+                                x, player.getY() + RANDOM.nextDouble() * 2.2, z, jx * 0.05, 0.01 + RANDOM.nextDouble() * 0.02, jz * 0.05);
+                default -> // dust: pale tan motes
+                        level.addParticle(new DustParticleOptions(RANDOM.nextBoolean() ? 0xD8C7A8 : 0xC9B48F, 0.75f + RANDOM.nextFloat() * 0.2f),
+                                x, y + 2.5, z, jx * 0.08, (RANDOM.nextDouble() - 0.3) * 0.02, jz * 0.08);
+            }
         }
     }
 

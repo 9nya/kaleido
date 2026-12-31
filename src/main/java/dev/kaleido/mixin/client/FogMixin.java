@@ -29,8 +29,17 @@ public class FogMixin {
         } else if (State.fogActive) {
             c = State.mix(c, State.fogColor, State.fogStrength);
         }
+        float hk = State.heightFogFactor(camY());
+        if (hk > 0.001f) c = State.mix(c, State.fogHeightColor, hk);
         color.set(State.r(c), State.g(c), State.b(c), 1.0f);
         return color;
+    }
+
+    // Camera height, or NaN while the renderer is not initialised yet (early startup / resource load).
+    private static double camY() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) return Double.NaN;
+        return mc.gameRenderer.getMainCamera().position().y;
     }
 
     @ModifyVariable(method = "updateBuffer", at = @At("HEAD"), argsOnly = true, ordinal = 0)
@@ -41,8 +50,10 @@ public class FogMixin {
 
     @ModifyVariable(method = "updateBuffer", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float kaleido$envEnd(float vanilla) {
-        if (!State.fogActive) return vanilla;
-        return Math.min(State.fogEnd, vanilla);
+        float v = State.fogActive ? Math.min(State.fogEnd, vanilla) : vanilla;
+        float hk = State.heightFogFactor(camY());
+        if (hk > 0.001f) v = Math.max(8.0f, v * (1.0f - hk) + 6.0f * hk);
+        return v;
     }
 
     @ModifyVariable(method = "updateBuffer", at = @At("HEAD"), argsOnly = true, ordinal = 2)
@@ -53,8 +64,10 @@ public class FogMixin {
 
     @ModifyVariable(method = "updateBuffer", at = @At("HEAD"), argsOnly = true, ordinal = 3)
     private float kaleido$renderEnd(float vanilla) {
-        if (!State.fogActive) return vanilla;
-        return Math.min(State.fogEnd, vanilla);
+        float v = State.fogActive ? Math.min(State.fogEnd, vanilla) : vanilla;
+        float hk = State.heightFogFactor(camY());
+        if (hk > 0.001f) v = Math.max(8.0f, v * (1.0f - hk) + 6.0f * hk);
+        return v;
     }
     *///?} else {
     @Inject(method = "setupFog", at = @At("RETURN"), cancellable = true)
@@ -77,6 +90,18 @@ public class FogMixin {
             fog.renderDistanceStart = Math.min(State.fogStart, Math.min(fog.renderDistanceStart, fog.renderDistanceEnd - 0.5f));
             fog.environmentalStart = Math.max(0.0f, fog.environmentalStart);
             fog.renderDistanceStart = Math.max(0.0f, fog.renderDistanceStart);
+        }
+
+        // height fog: a mist layer at a chosen world height; thickest when the camera is inside it
+        float hk = State.heightFogFactor(camera.position().y);
+        if (hk > 0.001f) {
+            int hc = State.mix(c, State.fogHeightColor, hk);
+            fog.color.set(State.r(hc), State.g(hc), State.b(hc), 1.0f);
+            float end = Math.max(8.0f, fog.renderDistanceEnd * (1.0f - hk) + 6.0f * hk);
+            fog.renderDistanceEnd = Math.min(fog.renderDistanceEnd, end);
+            fog.environmentalEnd = Math.min(fog.environmentalEnd, end);
+            fog.renderDistanceStart = Math.min(fog.renderDistanceStart, Math.max(0.0f, fog.renderDistanceEnd - 6.0f));
+            fog.environmentalStart = Math.min(fog.environmentalStart, Math.max(0.0f, fog.environmentalEnd - 6.0f));
         }
         cir.setReturnValue(fog);
     }

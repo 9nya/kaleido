@@ -55,6 +55,9 @@ public final class Config {
         public boolean timeOverride = false;
         public float timeOfDay = 0.75f;
         public float horizonBlend = 0.65f;
+        public boolean moonLock = false;
+        /** 0 Full Moon, 1 Waning Gibbous, 2 Third Quarter, 3 Waning Crescent, 4 New Moon, 5 Waxing Crescent, 6 First Quarter, 7 Waxing Gibbous. */
+        public int moonPhase = 0;
     }
 
     public static class ViewModel {
@@ -85,6 +88,10 @@ public final class Config {
         public float strength = 0.6f;
         public float start = 32.0f;
         public float end = 128.0f;
+        public boolean heightEnabled = false;
+        public int heightColor = 0xFFC9D6E4;
+        public float height = 64.0f;
+        public float heightStrength = 0.7f;
     }
 
     public static class Target {
@@ -115,6 +122,10 @@ public final class Config {
         public int gradeTint = 0xFFFFB86B;
         public float gradeStrength = 0.18f;
         public float gradeVignette = 0.35f;
+        public boolean biomeEnabled = false;
+        /** 0 Petals, 1 Leaves, 2 Snow, 3 Fireflies, 4 Dust. */
+        public int biomeType = 0;
+        public float biomeDensity = 1.0f;
         public float zoomFov = 0.35f;
         public float zoomEase = 0.22f;
     }
