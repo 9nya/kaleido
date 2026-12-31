@@ -254,6 +254,10 @@ public final class Schema {
                 () -> Config.get().sky.timeOverride, v -> Config.get().sky.timeOverride = (Boolean) v, d.sky.timeOverride);
         add(sky, "sky.timeOfDay", "Time of Day", "", Type.SLIDER, 0, 1, 0.01f, null, null,
                 () -> Config.get().sky.timeOfDay, v -> Config.get().sky.timeOfDay = (Float) v, d.sky.timeOfDay);
+        add(sky, "sky.sunsetColor", "Sunset Color", "", Type.COLOR, 0, 0, 0, null, null,
+                () -> Config.get().sky.sunsetColor, v -> Config.get().sky.sunsetColor = (Integer) v, d.sky.sunsetColor);
+        add(sky, "sky.sunsetStrength", "Sunset Strength", "%", Type.SLIDER, 0, 1, 0.05f, null, null,
+                () -> Config.get().sky.sunsetStrength, v -> Config.get().sky.sunsetStrength = (Float) v, d.sky.sunsetStrength);
         add(sky, "sky.moonLock", "Moon Phase Lock", "", Type.TOGGLE, 0, 0, 0, null, null,
                 () -> Config.get().sky.moonLock, v -> Config.get().sky.moonLock = (Boolean) v, d.sky.moonLock);
         add(sky, "sky.moonPhase", "Moon Phase", "", Type.CHOICE, 0, 7, 1,

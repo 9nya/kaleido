@@ -104,8 +104,35 @@ world frame in world + compare slider + drawn scene on title), HUD scale/backgro
 - [ ] Emote editor: keyframes head/body/arms/legs, timeline with easing, save/load/share text code,
   validate imports.
 
+### Stage 3 sky layers - research notes (no code yet; start here on resume)
+
+Checked with `javap` on the game jars (paths under Environment):
+- 1.21.11 `SkyRenderer`: `renderSunMoonAndStars(PoseStack, float, float, float, MoonPhase, float, float)`
+  calls private `renderSun`, `renderMoon`, `renderStars`. `renderStars(float, PoseStack)` pushes the
+  model-view stack, sets `RenderPipelines.STARS`, binds the prebuilt `starBuffer` + `quadIndices`,
+  writes the dynamic uniform (model-view matrix), then opens a pass with
+  `RenderSystem.getDevice().createCommandEncoder().createRenderPass(colorView, OptionalInt.empty(),
+  depthView, OptionalDouble.empty())`, `setPipeline`, `bindDefaultUniforms`, `setUniform`, vertex buffer.
+  `renderSunriseAndSunset(PoseStack, float, int)` does the same for the sunset fan.
+- 26.2 / 26.3 `SkyRenderer`: `render(GpuBufferSlice, SkyRenderState)` -> private
+  `renderSunMoonAndStars(RenderPass, PoseStack, ...)`, `renderSun(RenderPass, float, PoseStack)`,
+  `renderMoon(RenderPass, MoonPhase, float, PoseStack)`, `applyCelestialBodyTransform`, `drawCelestialBody`.
+  Buffers are `com.mojang.blaze3d.buffers.GpuBuffer` in 26.2 but `com.mojang.renderpearl.api.buffers.GpuBuffer`
+  in 26.3; `RenderPass` is `com.mojang.renderpearl.api.commands.RenderPass` in 26.3.
+- Clouds: 1.21.11 `CloudRenderer.render(int, CloudStatus, float, Vec3, long, float)`; 26.3
+  `CloudRenderer.prepare(int, CloudStatus, float, int, Vec3, long, float)` + `render(CloudStatus, RenderPass)`.
+  Different in every version -> custom cloud layers are the hardest part.
+
+Plan: write `dev.kaleido.render.SkyLayers` (star/milky-way/shooting-star vertex data as a GpuBuffer,
+built once with the same layout as vanilla `buildStars()`), mixin at TAIL of `renderStars` (1.21.11) to
+open one extra pass with `RenderPipelines.STARS` and the same uniforms. Verify in game on 1.21.11 from
+open sky first; only then port the draw call to the 26.x RenderPass API, stonecutter-gated so 26.x still
+compiles while the port is open. Clouds, halos and sun rays need their own pipelines per version.
+
 ### Phase 6 / MEGA_SPEC 10-11 + SPEC stage 3 rest - sky and world
-- [x] Sunset/sunrise colouring via sky state, [x] moon phases lock, [x] height fog, [x] time/weather,
+- [x] Sunset/sunrise colouring: `sky.sunsetColor` + `sky.sunsetStrength` (SkyMath.sunsetBase, used by
+  SkyMixin both branches + preview; builds on all 4 versions; not yet looked at in game),
+  [x] moon phases lock, [x] height fog, [x] time/weather,
   [x] aurora (existing Sky setting), [x] biome particles (stage 3 part 1).
 - [ ] Custom sky layers via Minecraft render pipeline (RenderPipeline/RenderType per version; 26.2+ Vulkan):
   three cloud layers lit by sun angle; twinkling stars with varied size/colour; Milky Way; constellations;
@@ -168,3 +195,6 @@ world frame in world + compare slider + drawn scene on title), HUD scale/backgro
 - 2026-12-31: stage 2 (favorites, undo, compare slider), stage 3 part 1 (moon lock, height fog, biome
   particles), pushed to main; pre-release v1.2.0-pre.1 published with 4 jars.
 - 2026-12-31: MEGA_SPEC.md received; this checklist written. Next: custom sky layers (phase 6).
+- 2026-12-31: stage 3 increment 2: Sunset Color + Sunset Strength added (all 4 versions build OK);
+  sky layer research notes added above (GpuBuffer/RenderPass findings for 1.21.11 and 26.x).
+  Next increment: SkyLayers for 1.21.11 (twinkling stars / Milky Way / shooting stars) via RenderPipelines.STARS.

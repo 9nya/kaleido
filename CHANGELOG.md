@@ -8,6 +8,7 @@
 - Undo: new header button that steps back through the last 32 changes (mod switches, settings toggles, sliders, choices, colors, resets, loaded presets).
 
 ### Sky and world (Stage 3, part 1)
+- **Sunset Color** and **Sunset Strength** (Sky): the sunrise/sunset glow now mixes the horizon color toward a separate sunset color, so dawn and dusk can be tinted without changing the rest of the sky. Used by the game sky on all versions and by the live preview.
 - **Moon Phase Lock** (Sky): fixes the drawn moon phase on the client to Full, Waning Gibbous, Third Quarter, Waning Crescent, New, Waxing Crescent, First Quarter or Waxing Gibbous. Only what you see changes; world time and the server's moon phase are untouched.
 - **Height Fog** (Fog): a mist layer at a chosen world height. Thickest when the camera is inside the layer, fades out about 20 blocks above or below. Own color and strength. Paused while an Iris shader pack is active.
 - **Biome Particles** (Effects): client-side particles around the player: Petals, Leaves, Snow, Fireflies or Dust, with a density slider. Only spawns on your client.

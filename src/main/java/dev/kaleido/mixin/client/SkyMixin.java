@@ -53,8 +53,9 @@ public class SkyMixin {
         /*state.skyColor = col;
         state.sunriseAndSunsetColor = glow;
         *///?} else {
+        int sunset = SkyMath.sunsetBase();
         state.skyColor = new Vector3f(State.r(col), State.g(col), State.b(col));
-        state.sunriseAndSunsetColor = new Vector4f(State.r(State.skyHorizon), State.g(State.skyHorizon), State.b(State.skyHorizon), State.a(glow));
+        state.sunriseAndSunsetColor = new Vector4f(State.r(sunset), State.g(sunset), State.b(sunset), State.a(glow));
         //?}
 
         state.starBrightness = Mth.clamp(state.starBrightness * State.skyStarDensity, 0.0f, 2.0f);

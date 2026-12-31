@@ -19,11 +19,17 @@ public final class SkyMath {
         return col;
     }
 
-    /** Sun glow colour (horizon colour with an alpha that peaks when the sun is at the horizon). */
+    /** Colour of the sunrise/sunset glow: horizon colour mixed toward the sunset colour. */
+    public static int sunsetBase() {
+        return State.mix(State.skyHorizon, State.skySunsetColor | 0xFF000000, Mth.clamp(State.skySunsetStrength, 0.0f, 1.0f));
+    }
+
+    /** Sun glow colour (sunset base colour with an alpha that peaks when the sun is at the horizon). */
     public static int glowColor(float sunHeight, float starBrightness) {
         float glow = Mth.clamp(1.0f - Math.abs(sunHeight) * 2.4f, 0.0f, 1.0f);
-        float glowAlpha = State.a(State.skyHorizon) * State.skyHorizonBlend * (0.35f + 0.65f * glow);
-        int col = State.alpha(State.skyHorizon, glowAlpha);
+        int base = sunsetBase();
+        float glowAlpha = State.a(base) * State.skyHorizonBlend * (0.35f + 0.65f * glow);
+        int col = State.alpha(base, glowAlpha);
         return col;
     }
 
