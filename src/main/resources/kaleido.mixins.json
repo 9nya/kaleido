@@ -19,7 +19,8 @@
     "ScoreboardMixin",
     "BossBarMixin",
     "NameTagMixin",
-    "TitleMixin"
+    "TitleMixin",
+    "GuiRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

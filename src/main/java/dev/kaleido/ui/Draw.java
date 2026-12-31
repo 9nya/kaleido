@@ -1,9 +1,20 @@
 package dev.kaleido.ui;
 
+//? if <26.3 {
+/*import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else {
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 //? if <26.1 {
 /*import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.gui.render.state.BlitRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
+import org.joml.Matrix3x2f;
 *///?} else {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //?}
@@ -74,6 +85,11 @@ public final class Draw {
     public void rotate(float radians) {
         g.pose().rotate(radians);
     }
+
+    public void texture(GpuTextureView view, GpuSampler sampler, int x0, int y0, int x1, int y1, float u0, float u1, float v0, float v1) {
+        g.guiRenderState.submitGuiElement(new BlitRenderState(RenderPipelines.GUI_TEXTURED, TextureSetup.singleTexture(view, sampler),
+                new Matrix3x2f(g.pose()), x0, y0, x1, y1, u0, u1, v0, v1, -1, null));
+    }
     *///?} else {
     private final GuiGraphicsExtractor g;
 
@@ -133,6 +149,10 @@ public final class Draw {
 
     public void rotate(float radians) {
         g.pose().rotate(radians);
+    }
+
+    public void texture(GpuTextureView view, GpuSampler sampler, int x0, int y0, int x1, int y1, float u0, float u1, float v0, float v1) {
+        g.blit(view, sampler, x0, y0, x1, y1, u0, u1, v0, v1);
     }
     //?}
 
