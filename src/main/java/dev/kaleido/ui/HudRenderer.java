@@ -1,26 +1,45 @@
 package dev.kaleido.ui;
 
 import dev.kaleido.Config;
-import dev.kaleido.KaleidoClient;
+import dev.kaleido.HudData;
 import dev.kaleido.State;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 
-import java.util.Collection;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Draws the custom HUD widgets, the custom crosshair and the colour-grading overlay.
- * Everything is drawn with vanilla GUI primitives, no raw OpenGL.
+ * Draws the HUD widgets, the hand aura, the custom crosshair and the colour-grading overlay.
+ * Every widget is also drawn by the menu preview through the same element renderer.
+ * Flat surfaces, 1px borders, square corners, no raw OpenGL.
  */
 public final class HudRenderer {
     private HudRenderer() {}
 
-    public static final int EL_FPS = 0, EL_COORDS = 1, EL_ARMOR = 2, EL_POTIONS = 3, EL_KEYS = 4;
-    public static final int ELEMENT_COUNT = 5;
-    private static final String[] ELEMENT_NAMES = {"FPS", "Coordinates", "Armor", "Potion Effects", "Keystrokes"};
+    public static final int EL_FPS = 0, EL_COORDS = 1, EL_ARMOR = 2, EL_POTIONS = 3, EL_KEYSTROKES = 4,
+            EL_CPS_LEFT = 5, EL_CPS_RIGHT = 6, EL_PING = 7, EL_DIRECTION = 8, EL_BIOME = 9, EL_CLOCK = 10,
+            EL_SESSION = 11, EL_MEMORY = 12, EL_SERVER = 13, EL_ITEM = 14, EL_COMBO = 15, EL_REACH = 16;
+    public static final int ELEMENT_COUNT = 17;
+
+    public static final String[] ELEMENT_NAMES = {
+            "FPS", "Coordinates", "Armor", "Potion Effects", "Keystrokes",
+            "CPS Left", "CPS Right", "Ping", "Direction", "Biome", "Clock",
+            "Session Timer", "Memory", "Server", "Item Counter", "Combo", "Reach"
+    };
+
+    public static final int TEXT = 0xFFE9EBEF;
+    public static final int VALUE = 0xFFF4F5F7;
+    public static final int DIM = 0xFF9AA1AC;
+    public static final int PANEL_BG = 0xB60B0D11;
+    public static final int PANEL_BORDER = 0xFF24272E;
+    private static final int ROW_H = 14;
+    private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
 
     public static String elementName(int id) {
         return ELEMENT_NAMES[id];
@@ -32,32 +51,66 @@ public final class HudRenderer {
             case EL_COORDS -> State.hudCoords;
             case EL_ARMOR -> State.hudArmor;
             case EL_POTIONS -> State.hudPotions;
-            default -> State.hudKeystrokes;
+            case EL_KEYSTROKES -> State.hudKeystrokes;
+            case EL_CPS_LEFT -> State.hudCpsLeft;
+            case EL_CPS_RIGHT -> State.hudCpsRight;
+            case EL_PING -> State.hudPing;
+            case EL_DIRECTION -> State.hudDirection;
+            case EL_BIOME -> State.hudBiome;
+            case EL_CLOCK -> State.hudClock;
+            case EL_SESSION -> State.hudSession;
+            case EL_MEMORY -> State.hudMemory;
+            case EL_SERVER -> State.hudServer;
+            case EL_ITEM -> State.hudItem;
+            case EL_COMBO -> State.hudCombo;
+            default -> State.hudReach;
         };
     }
 
     public static float elementX(int id) {
-        return switch (id) {
-            case EL_FPS -> State.fpsX;
-            case EL_COORDS -> State.coordsX;
-            case EL_ARMOR -> State.armorX;
-            case EL_POTIONS -> State.potionsX;
-            default -> State.keysX;
-        };
+        return State.hudX[id];
     }
 
     public static float elementY(int id) {
-        return switch (id) {
-            case EL_FPS -> State.fpsY;
-            case EL_COORDS -> State.coordsY;
-            case EL_ARMOR -> State.armorY;
-            case EL_POTIONS -> State.potionsY;
-            default -> State.keysY;
-        };
+        return State.hudY[id];
     }
 
-    public static void setElementPos(int id, float x, float y) {
-        new Hud().set(id, x, y);
+    /** Stores a position given in screen pixels (converted back to HUD space). */
+    public static void setElementPos(int id, float screenX, float screenY, int screenW) {
+        float gs = State.hudScale <= 0f ? 1f : State.hudScale;
+        Config.Hud c = Config.get().hud;
+        float ox = elementX(id);
+        float nx = ox < 0 ? (screenX - screenW) / gs : screenX / gs;
+        float ny = screenY / gs;
+        switch (id) {
+            case EL_FPS -> { c.fpsX = nx; c.fpsY = ny; }
+            case EL_COORDS -> { c.coordsX = nx; c.coordsY = ny; }
+            case EL_ARMOR -> { c.armorX = nx; c.armorY = ny; }
+            case EL_POTIONS -> { c.potionsX = nx; c.potionsY = ny; }
+            case EL_KEYSTROKES -> { c.keystrokesX = nx; c.keystrokesY = ny; }
+            case EL_CPS_LEFT -> { c.cpsLeftX = nx; c.cpsLeftY = ny; }
+            case EL_CPS_RIGHT -> { c.cpsRightX = nx; c.cpsRightY = ny; }
+            case EL_PING -> { c.pingX = nx; c.pingY = ny; }
+            case EL_DIRECTION -> { c.directionX = nx; c.directionY = ny; }
+            case EL_BIOME -> { c.biomeX = nx; c.biomeY = ny; }
+            case EL_CLOCK -> { c.clockX = nx; c.clockY = ny; }
+            case EL_SESSION -> { c.sessionX = nx; c.sessionY = ny; }
+            case EL_MEMORY -> { c.memoryX = nx; c.memoryY = ny; }
+            case EL_SERVER -> { c.serverX = nx; c.serverY = ny; }
+            case EL_ITEM -> { c.itemX = nx; c.itemY = ny; }
+            case EL_COMBO -> { c.comboX = nx; c.comboY = ny; }
+            default -> { c.reachX = nx; c.reachY = ny; }
+        }
+        State.recompute();
+    }
+
+    public static float elementScale(int id) {
+        return State.hudElScale[id];
+    }
+
+    public static void setElementScale(int id, float scale) {
+        Config.get().hud.elScale[id] = Math.max(0.5f, Math.min(2.0f, scale));
+        State.recompute();
     }
 
     public static void toggleElement(int id) {
@@ -67,67 +120,295 @@ public final class HudRenderer {
             case EL_COORDS -> c.coords = !c.coords;
             case EL_ARMOR -> c.armor = !c.armor;
             case EL_POTIONS -> c.potions = !c.potions;
-            default -> c.keystrokes = !c.keystrokes;
+            case EL_KEYSTROKES -> c.keystrokes = !c.keystrokes;
+            case EL_CPS_LEFT -> c.cpsLeft = !c.cpsLeft;
+            case EL_CPS_RIGHT -> c.cpsRight = !c.cpsRight;
+            case EL_PING -> c.ping = !c.ping;
+            case EL_DIRECTION -> c.direction = !c.direction;
+            case EL_BIOME -> c.biome = !c.biome;
+            case EL_CLOCK -> c.clock = !c.clock;
+            case EL_SESSION -> c.session = !c.session;
+            case EL_MEMORY -> c.memory = !c.memory;
+            case EL_SERVER -> c.server = !c.server;
+            case EL_ITEM -> c.item = !c.item;
+            case EL_COMBO -> c.combo = !c.combo;
+            default -> c.reach = !c.reach;
         }
         State.recompute();
     }
 
-    /** Small helper to write positions back into the config. */
-    public static final class Hud {
-        public void set(int id, float x, float y) {
-            Config.Hud c = Config.get().hud;
-            switch (id) {
-                case EL_FPS -> { c.fpsX = x; c.fpsY = y; }
-                case EL_COORDS -> { c.coordsX = x; c.coordsY = y; }
-                case EL_ARMOR -> { c.armorX = x; c.armorY = y; }
-                case EL_POTIONS -> { c.potionsX = x; c.potionsY = y; }
-                default -> { c.keystrokesX = x; c.keystrokesY = y; }
+    /** Resets every widget position and size to the defaults. */
+    public static void resetLayout() {
+        Config.Hud fresh = new Config.Hud();
+        Config.Hud c = Config.get().hud;
+        c.fpsX = fresh.fpsX; c.fpsY = fresh.fpsY;
+        c.coordsX = fresh.coordsX; c.coordsY = fresh.coordsY;
+        c.armorX = fresh.armorX; c.armorY = fresh.armorY;
+        c.potionsX = fresh.potionsX; c.potionsY = fresh.potionsY;
+        c.keystrokesX = fresh.keystrokesX; c.keystrokesY = fresh.keystrokesY;
+        c.cpsLeftX = fresh.cpsLeftX; c.cpsLeftY = fresh.cpsLeftY;
+        c.cpsRightX = fresh.cpsRightX; c.cpsRightY = fresh.cpsRightY;
+        c.pingX = fresh.pingX; c.pingY = fresh.pingY;
+        c.directionX = fresh.directionX; c.directionY = fresh.directionY;
+        c.biomeX = fresh.biomeX; c.biomeY = fresh.biomeY;
+        c.clockX = fresh.clockX; c.clockY = fresh.clockY;
+        c.sessionX = fresh.sessionX; c.sessionY = fresh.sessionY;
+        c.memoryX = fresh.memoryX; c.memoryY = fresh.memoryY;
+        c.serverX = fresh.serverX; c.serverY = fresh.serverY;
+        c.itemX = fresh.itemX; c.itemY = fresh.itemY;
+        c.comboX = fresh.comboX; c.comboY = fresh.comboY;
+        c.reachX = fresh.reachX; c.reachY = fresh.reachY;
+        c.elScale = fresh.elScale;
+        c.scale = fresh.scale;
+        State.recompute();
+    }
+
+    // ------------------------------------------------------------------ text data
+
+    private static String valueFor(int id, Minecraft mc) {
+        LocalPlayer p = mc.player;
+        switch (id) {
+            case EL_FPS:
+                return String.valueOf(mc.getFps());
+            case EL_CPS_LEFT:
+                return String.valueOf(HudData.cpsLeft());
+            case EL_CPS_RIGHT:
+                return String.valueOf(HudData.cpsRight());
+            case EL_PING: {
+                int ms = HudData.ping(mc);
+                return ms < 0 ? "--" : ms + " ms";
             }
-            State.recompute();
+            case EL_COORDS:
+                return p == null ? "0, 0, 0" : p.getBlockX() + ", " + p.getBlockY() + ", " + p.getBlockZ();
+            case EL_DIRECTION:
+                return p == null ? "North" : HudData.facingName(p);
+            case EL_BIOME:
+                return HudData.biomeName(mc);
+            case EL_CLOCK:
+                return LocalTime.now().format(HHMM);
+            case EL_SESSION: {
+                long s = HudData.sessionSeconds();
+                return String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+            }
+            case EL_MEMORY: {
+                Runtime rt = Runtime.getRuntime();
+                long used = (rt.totalMemory() - rt.freeMemory()) >> 20;
+                long max = rt.maxMemory() >> 20;
+                return used + " / " + max + " MB";
+            }
+            case EL_SERVER:
+                return HudData.serverName(mc);
+            case EL_ITEM:
+                if (p == null) return "Empty";
+                var stack = p.getMainHandItem();
+                if (stack.isEmpty()) return "Empty";
+                return stack.getHoverName().getString() + " x" + stack.getCount();
+            case EL_COMBO:
+                return "x" + HudData.combo();
+            case EL_REACH: {
+                float r = HudData.lastReach();
+                return r < 0f ? "--" : String.format(Locale.ROOT, "%.2f m", r);
+            }
+            default:
+                return "";
         }
+    }
+
+    private static String labelFor(int id) {
+        return switch (id) {
+            case EL_CPS_LEFT -> "LMB";
+            case EL_CPS_RIGHT -> "RMB";
+            case EL_PING -> "PING";
+            case EL_COORDS -> "XYZ";
+            case EL_DIRECTION -> "FACING";
+            case EL_BIOME -> "BIOME";
+            case EL_CLOCK -> "TIME";
+            case EL_SESSION -> "SESSION";
+            case EL_MEMORY -> "MEM";
+            case EL_SERVER -> "SERVER";
+            case EL_ITEM -> "ITEM";
+            case EL_COMBO -> "COMBO";
+            case EL_REACH -> "REACH";
+            default -> "";
+        };
     }
 
     // ------------------------------------------------------------------ sizing
 
-    public static int[] size(Minecraft mc, Draw d, int id) {
-        LocalPlayer p = mc.player;
+    /** Intrinsic size of a plain label/value widget at scale 1. */
+    private static int lvWidth(Draw d, String label, String value) {
+        return 6 + d.textWidth(label) + 6 + d.textWidth(value) + 5;
+    }
+
+    /** Intrinsic size of an element at scale 1 for the current data. */
+    public static int[] size(Draw d, Minecraft mc, int id) {
         switch (id) {
-            case EL_FPS:
-                return new int[]{Math.max(56, d.textWidth("FPS " + fps()) + 16), 16};
-            case EL_COORDS: {
-                if (p == null) return new int[]{110, 16};
-                String s = coordsText(p);
-                return new int[]{d.textWidth(s) + 16, 16};
-            }
+            case EL_KEYSTROKES:
+                return new int[]{58, 58};
             case EL_ARMOR: {
-                int armor = p == null ? 0 : p.getArmorValue();
-                return new int[]{Math.max(96, d.textWidth("ARMOR " + armor) + 46), 18};
+                int armor = mc.player == null ? 0 : mc.player.getArmorValue();
+                String v = armor + "/20";
+                return new int[]{6 + d.textWidth("ARMOR") + 6 + 44 + 5 + d.textWidth(v) + 5, ROW_H};
             }
             case EL_POTIONS: {
-                int n = p == null ? 0 : visibleEffects(p).size();
-                int maxW = d.textWidth("No effects") + 16;
-                if (n > 0) {
-                    for (MobEffectInstance e : visibleEffects(p)) {
-                        maxW = Math.max(maxW, d.textWidth(effectText(e)) + 16);
-                    }
+                List<MobEffectInstance> fx = mc.player == null ? List.of() : visibleEffects(mc.player);
+                int maxW = lvWidth(d, "EFFECTS", "None");
+                for (MobEffectInstance e : fx) {
+                    maxW = Math.max(maxW, lvWidth(d, effectName(e), duration(e)));
                 }
-                return new int[]{maxW, n <= 0 ? 16 : n * 12 + 6};
+                return new int[]{maxW, fx.isEmpty() ? ROW_H : ROW_H + (fx.size() - 1) * 11};
             }
-            default:
-                return new int[]{64, 68};
+            default: {
+                return new int[]{lvWidth(d, labelFor(id), valueFor(id, mc)), ROW_H};
+            }
         }
     }
 
-    /** Returns {x, y, w, h} for the element in GUI coordinates. */
-    public static int[] rect(Minecraft mc, Draw d, int id, int screenW, int screenH) {
-        int[] s = size(mc, d, id);
-        float ox = elementX(id), oy = elementY(id);
-        int x = ox < 0 ? Math.round(screenW + ox) : Math.round(ox);
-        int y = Math.round(oy);
-        return new int[]{x, y, s[0], s[1]};
+    /** Returns {x, y, w, h} in screen pixels for an element, including global HUD scale and its own scale. */
+    public static int[] rect(Draw d, Minecraft mc, int id, int sw, int sh) {
+        int[] s = size(d, mc, id);
+        float gs = State.hudScale <= 0f ? 1f : State.hudScale;
+        float es = State.hudElScale[id];
+        int w = Math.max(1, Math.round(s[0] * es * gs));
+        int h = Math.max(1, Math.round(s[1] * es * gs));
+        float ox = elementX(id);
+        float oy = elementY(id);
+        int x = Math.round(ox < 0 ? sw + ox * gs : ox * gs);
+        int y = Math.round(oy * gs);
+        return new int[]{x, y, w, h};
     }
 
-    // ------------------------------------------------------------------ hud
+    // ------------------------------------------------------------------ drawing
+
+    private static void t(Draw d, String s, int x, int y, int col, boolean onPanel) {
+        if (onPanel) d.text(s, x, y, col);
+        else d.textOver(s, x, y, col);
+    }
+
+    /** Background + accent tick for widgets. Returns whether the panel was drawn. */
+    private static boolean panel(Draw d, int x, int y, int w, int h) {
+        if (!State.hudBg) {
+            // thin dark edge so text stays readable over bright skies
+            d.fill(x, y, x + w, y + 1, 0x66000000);
+            d.fill(x, y + h - 1, x + w, y + h, 0x66000000);
+            return false;
+        }
+        d.fill(x, y, x + w, y + h, PANEL_BG);
+        d.frame(x, y, w, h, PANEL_BORDER);
+        d.fill(x + 1, y + 1, x + 3, y + h - 1, State.accent);
+        return true;
+    }
+
+    /**
+     * Draws one element with its top-left corner at (x, y) in the current Draw coordinates.
+     * Used by both the in-game HUD and the menu preview.
+     */
+    public static void drawElement(Draw d, Minecraft mc, int id, int x, int y, float scale) {
+        d.pushMatrix();
+        d.translate(x, y);
+        if (scale != 1f) d.scale(scale);
+        drawElementAtOrigin(d, mc, id);
+        d.popMatrix();
+    }
+
+    private static void drawElementAtOrigin(Draw d, Minecraft mc, int id) {
+        if (id == EL_KEYSTROKES) {
+            drawKeystrokes(d, mc);
+            return;
+        }
+        int[] sz = size(d, mc, id);
+        int w = sz[0], h = sz[1];
+        boolean onPanel = panel(d, 0, 0, w, h);
+        if (id == EL_ARMOR) {
+            int armor = mc.player == null ? 0 : mc.player.getArmorValue();
+            String v = armor + "/20";
+            int lx = 6;
+            t(d, "ARMOR", lx, 3, State.accent, onPanel);
+            int bx = lx + d.textWidth("ARMOR") + 6;
+            int bw = 44;
+            int vw = d.textWidth(v);
+            int rw = w - 5 - vw - 6 - bx;
+            bw = Math.max(10, rw);
+            d.fill(bx, 6, bx + bw, 9, onPanel ? 0xFF20242C : 0x78000000);
+            int fw = Math.round(bw * Math.min(20, armor) / 20f);
+            if (fw > 0) d.fill(bx, 6, bx + fw, 9, State.accent);
+            t(d, v, w - 5 - vw, 3, VALUE, onPanel);
+            return;
+        }
+        if (id == EL_POTIONS) {
+            List<MobEffectInstance> fx = mc.player == null ? List.of() : visibleEffects(mc.player);
+            if (fx.isEmpty()) {
+                t(d, "EFFECTS", 6, 3, State.accent, onPanel);
+                int vw = d.textWidth("None");
+                t(d, "None", w - 5 - vw, 3, DIM, onPanel);
+                return;
+            }
+            int yy = 3;
+            for (MobEffectInstance e : fx) {
+                String dur = duration(e);
+                int dw = d.textWidth(dur);
+                t(d, effectName(e), 6, yy, TEXT, onPanel);
+                t(d, dur, w - 5 - dw, yy, VALUE, onPanel);
+                yy += 11;
+            }
+            return;
+        }
+        String label = labelFor(id), value = valueFor(id, mc);
+        t(d, label, 6, 3, State.accent, onPanel);
+        int vw = d.textWidth(value);
+        t(d, value, w - 5 - vw, 3, VALUE, onPanel);
+    }
+
+    private static List<MobEffectInstance> visibleEffects(LocalPlayer p) {
+        List<MobEffectInstance> list = new ArrayList<>();
+        for (MobEffectInstance e : p.getActiveEffects()) {
+            if (e.isVisible()) list.add(e);
+        }
+        return list;
+    }
+
+    private static String effectName(MobEffectInstance e) {
+        return HudData.prettify(e.getEffect().value().getDescriptionId().replace("effect.", "").replace('.', '_'));
+    }
+
+    private static String duration(MobEffectInstance e) {
+        if (e.isInfiniteDuration()) return "**:**";
+        int t = Math.max(0, e.getDuration()) / 20;
+        return String.format(Locale.ROOT, "%d:%02d", t / 60, t % 60);
+    }
+
+    private static void drawKeystrokes(Draw d, Minecraft mc) {
+        int k = 18, gap = 2;
+        KeyMapping up = mc.options.keyUp, down = mc.options.keyDown, left = mc.options.keyLeft, right = mc.options.keyRight;
+        KeyMapping jump = mc.options.keyJump, sneak = mc.options.keyShift;
+        key(d, k + gap, 0, k, k, "W", up.isDown());
+        key(d, 0, k + gap, k, k, "A", left.isDown());
+        key(d, k + gap, k + gap, k, k, "S", down.isDown());
+        key(d, 2 * (k + gap), k + gap, k, k, "D", right.isDown());
+        int sw = 3 * k + 2 * gap;
+        key(d, 0, 2 * (k + gap), sw, 12, "SPACE", jump.isDown());
+        key(d, 0, 2 * (k + gap) + 12 + gap, sw, 11, "SHIFT", sneak.isDown());
+    }
+
+    private static void key(Draw d, int x, int y, int w, int h, String label, boolean pressed) {
+        int bg = pressed ? State.accent : 0xB60B0D11;
+        int border = pressed ? State.accent : 0xFF2A2E37;
+        d.fill(x, y, x + w, y + h, bg);
+        d.frame(x, y, w, h, border);
+        int col = pressed ? 0xFF0B0D11 : TEXT;
+        int tw = d.textWidth(label);
+        if (label.length() > 2) {
+            d.pushMatrix();
+            d.translate(x + w / 2f - tw * 0.5f, y + (h - 6) / 2f);
+            d.scale(0.75f);
+            d.text(label, 0, 0, col);
+            d.popMatrix();
+        } else {
+            d.text(label, x + (w - tw) / 2, y + (h - 8) / 2, col);
+        }
+    }
+
+    // ------------------------------------------------------------------ in-game HUD pass
 
     public static void renderHud(Draw d, Minecraft mc) {
         if (mc.player == null || mc.level == null) return;
@@ -135,58 +416,56 @@ public final class HudRenderer {
 
         d.nextLayer();
 
-        // ---- aurora overlay (only while looking up at the sky)
+        // aurora overlay while looking up at the sky
         if (State.skyActive && State.skyAurora > 0.01f && mc.player.getXRot() < -12f && !editor) {
-            drawAurora(d);
+            drawAurora(d, 0, 0, d.width(), d.height());
         }
-
-        // ---- colour grading
         if (State.gradeActive) {
             drawGrade(d, mc);
         }
-
-        if (editor) {
-            // the editor draws element boxes itself
-            return;
+        if (State.auraActive) {
+            HandAura.drawInGame(d, (System.currentTimeMillis() % 600000L) / 1000f);
         }
 
-        if (State.hudFps) drawFps(d, mc);
-        if (State.hudCoords) drawCoords(d, mc);
-        if (State.hudArmor) drawArmor(d, mc);
-        if (State.hudPotions) drawPotions(d, mc);
-        if (State.hudKeystrokes) drawKeystrokes(d, mc);
+        if (editor || !State.hudActive) return;
+
+        int sw = d.width(), sh = d.height();
+        for (int id = 0; id < ELEMENT_COUNT; id++) {
+            if (!elementEnabled(id)) continue;
+            int[] r = rect(d, mc, id, sw, sh);
+            float es = State.hudElScale[id] * (State.hudScale <= 0f ? 1f : State.hudScale);
+            drawElement(d, mc, id, r[0], r[1], es);
+        }
     }
 
-    private static void drawAurora(Draw d) {
-        int w = d.width(), h = d.height();
-        double time = (System.currentTimeMillis() % 40000) / 1000.0;
-        int bands = 3;
-        int[] cols = {0xFF3DF5C8, 0xFF7C5CFF, 0xFFFF5CD6};
+    /** Aurora ribbons, shared by the in-game overlay and the preview. */
+    public static void drawAurora(Draw d, int rx, int ry, int rw, int rh) {
+        if (State.skyAurora <= 0.01f) return;
+        float time = (System.currentTimeMillis() % 40000L) / 1000f;
+        int[] cols = {0xFF3DF5C8, 0xFF5C8CFF, 0xFF3DF5C8};
         int step = 6;
-        for (int b = 0; b < bands; b++) {
+        for (int b = 0; b < 3; b++) {
             int col = cols[b];
-            for (int x = 0; x < w; x += step) {
-                float ph = (float) (x * 0.006 + time * (0.35 + 0.12 * b) + b * 1.9);
+            for (int x = 0; x < rw; x += step) {
+                float ph = x * 0.024f + time * (0.35f + 0.12f * b) + b * 1.9f;
                 float wave = 0.5f + 0.5f * (float) Math.sin(ph);
                 float wave2 = 0.5f + 0.5f * (float) Math.sin(ph * 2.1f + 1.3f);
-                int baseY = Math.round(h * (0.12f + 0.07f * b) + wave * h * 0.10f);
-                int height = Math.round(h * (0.16f + 0.11f * wave2));
-                float alphaPeak = 0.34f * State.skyAurora * (0.55f + 0.45f * wave2);
+                int baseY = ry + Math.round(rh * (0.10f + 0.07f * b) + wave * rh * 0.10f);
+                int height = Math.round(rh * (0.16f + 0.11f * wave2));
+                float alphaPeak = 0.30f * State.skyAurora * (0.55f + 0.45f * wave2);
                 int top = Draw.withAlpha(col, 0.0f);
                 int mid = Draw.withAlpha(col, alphaPeak);
-                int x2 = Math.min(w, x + step);
-                d.gradient(x, baseY - height, x2, baseY, top, mid);
-                d.gradient(x, baseY, x2, baseY + Math.max(8, height / 3), mid, top);
+                int x2 = Math.min(rx + rw, rx + x + step);
+                d.gradient(rx + x, baseY - height, x2, baseY, top, mid);
+                d.gradient(rx + x, baseY, x2, baseY + Math.max(4, height / 3), mid, top);
             }
         }
     }
 
-    private static void drawGrade(Draw d, Minecraft mc) {
+    public static void drawGrade(Draw d, Minecraft mc) {
         int w = d.width(), h = d.height();
         int tint = State.gradeTint | 0xFF000000;
-        // tint the frame
         d.fill(0, 0, w, h, Draw.withAlpha(tint, State.gradeStrength));
-        // vignette: dark gradients from each edge
         float v = State.gradeVignette;
         if (v > 0.01f) {
             int edge = Math.round(Math.min(w, h) * 0.28f * v + 8);
@@ -199,181 +478,15 @@ public final class HudRenderer {
         }
     }
 
-    private static int fps() {
-        return Minecraft.getInstance().getFps();
-    }
-
-    private static void drawFps(Draw d, Minecraft mc) {
-        int[] r = rect(mc, d, EL_FPS, d.width(), d.height());
-        panel(d, r);
-        int col = State.accent;
-        d.text("FPS", r[0] + 7, r[1] + 4, col, false);
-        String v = String.valueOf(fps());
-        d.text(v, r[0] + r[2] - 7 - d.textWidth(v), r[1] + 4, 0xFFF1F5F9, false);
-    }
-
-    private static String coordsText(LocalPlayer p) {
-        return String.format(Locale.ROOT, "%d, %d, %d  %s", p.getBlockX(), p.getBlockY(), p.getBlockZ(), facing(p));
-    }
-
-    private static String facing(LocalPlayer p) {
-        return switch (p.getDirection()) {
-            case NORTH -> "N";
-            case SOUTH -> "S";
-            case WEST -> "W";
-            case EAST -> "E";
-            default -> "";
-        };
-    }
-
-    private static void drawCoords(Draw d, Minecraft mc) {
-        int[] r = rect(mc, d, EL_COORDS, d.width(), d.height());
-        panel(d, r);
-        String s = coordsText(mc.player);
-        d.text("XYZ", r[0] + 7, r[1] + 4, State.accent, false);
-        String rest = s.substring(0, s.length() - facing(mc.player).length()).trim();
-        d.text(rest, r[0] + 28, r[1] + 4, 0xFFF1F5F9, false);
-        String f = facing(mc.player);
-        if (!f.isEmpty()) d.text(f, r[0] + r[2] - 7 - d.textWidth(f), r[1] + 4, State.accent, false);
-    }
-
-    private static void drawArmor(Draw d, Minecraft mc) {
-        int[] r = rect(mc, d, EL_ARMOR, d.width(), d.height());
-        panel(d, r);
-        int armor = mc.player.getArmorValue();
-        d.text("ARMOR", r[0] + 7, r[1] + 5, State.accent, false);
-        String v = armor + "/20";
-        d.text(v, r[0] + r[2] - 7 - d.textWidth(v), r[1] + 5, 0xFFF1F5F9, false);
-        // bar between the label and the value
-        int bx = r[0] + 46, bw = r[2] - 46 - d.textWidth(v) - 14;
-        if (bw > 10) {
-            d.rounded(bx, r[1] + 8, bw, 3, 1, 0xFF232B3D);
-            int fw = Math.round(bw * Math.min(20, armor) / 20f);
-            if (fw > 0) d.rounded(bx, r[1] + 8, fw, 3, 1, 0xFF60A5FA);
-        }
-    }
-
-    private static Collection<MobEffectInstance> visibleEffects(LocalPlayer p) {
-        java.util.List<MobEffectInstance> list = new java.util.ArrayList<>();
-        for (MobEffectInstance e : p.getActiveEffects()) {
-            if (e.isVisible()) list.add(e);
-        }
-        return list;
-    }
-
-    private static String effectText(MobEffectInstance e) {
-        String name = e.getEffect().value().getDisplayName().getString();
-        return name + "  " + duration(e);
-    }
-
-    private static String duration(MobEffectInstance e) {
-        if (e.isInfiniteDuration()) return "**:**";
-        int t = Math.max(0, e.getDuration()) / 20;
-        return String.format(Locale.ROOT, "%d:%02d", t / 60, t % 60);
-    }
-
-    private static void drawPotions(Draw d, Minecraft mc) {
-        int[] r = rect(mc, d, EL_POTIONS, d.width(), d.height());
-        panel(d, r);
-        Collection<MobEffectInstance> effects = visibleEffects(mc.player);
-        if (effects.isEmpty()) {
-            d.text("No effects", r[0] + 7, r[1] + 4, 0xFF64748B, false);
-            return;
-        }
-        int y = r[1] + 4;
-        for (MobEffectInstance e : effects) {
-            if (y + 10 > r[1] + r[3]) break;
-            String name = e.getEffect().value().getDisplayName().getString();
-            String dur = duration(e);
-            int durW = d.textWidth(dur);
-            d.rounded(r[0] + 6, y + 2, 3, 7, 1, State.accent);
-            d.text(name, r[0] + 13, y, 0xFFE2E8F0, false);
-            d.text(dur, r[0] + r[2] - 7 - durW, y, 0xFF94A3B8, false);
-            y += 12;
-        }
-    }
-
-    private static void drawKeystrokes(Draw d, Minecraft mc) {
-        int[] r = rect(mc, d, EL_KEYS, d.width(), d.height());
-        int x = r[0], y = r[1];
-        int k = 20, gap = 2;
-        KeyMapping up = mc.options.keyUp, down = mc.options.keyDown, left = mc.options.keyLeft, right = mc.options.keyRight;
-        KeyMapping jump = mc.options.keyJump, sneak = mc.options.keyShift;
-        // W
-        key(d, x + k + gap, y, k, k, "W", up.isDown());
-        // A S D
-        key(d, x, y + k + gap, k, k, "A", left.isDown());
-        key(d, x + k + gap, y + k + gap, k, k, "S", down.isDown());
-        key(d, x + 2 * (k + gap), y + k + gap, k, k, "D", right.isDown());
-        // space
-        int sw = 3 * k + 2 * gap;
-        key(d, x, y + 2 * (k + gap), sw, 12, "SPACE", jump.isDown());
-        // shift
-        key(d, x, y + 2 * (k + gap) + 12 + gap, sw, 11, "SHIFT", sneak.isDown());
-    }
-
-    private static void key(Draw d, int x, int y, int w, int h, String label, boolean pressed) {
-        int accent = State.accent;
-        d.rounded(x, y, w, h, 4, pressed ? Draw.withAlpha(accent, 0.85f) : Draw.withAlpha(0xFF0D1018, 0.72f));
-        if (!pressed) {
-            // thin frame
-            d.fill(x + 3, y, x + w - 3, y + 1, Draw.withAlpha(0xFFFFFFFF, 0.14f));
-            d.fill(x + 3, y + h - 1, x + w - 3, y + h, Draw.withAlpha(0xFFFFFFFF, 0.14f));
-            d.fill(x, y + 3, x + 1, y + h - 3, Draw.withAlpha(0xFFFFFFFF, 0.14f));
-            d.fill(x + w - 1, y + 3, x + w, y + h - 3, Draw.withAlpha(0xFFFFFFFF, 0.14f));
-        }
-        int col = pressed ? 0xFF0D1018 : 0xFFE2E8F0;
-        int tw = d.textWidth(label);
-        int ty = y + (h - 8) / 2;
-        if (label.length() > 2) {
-            // small caps label for long keys
-            d.pushMatrix();
-            d.translate(x + w / 2f - tw * 0.5f, ty + 1);
-            d.scale(0.75f);
-            d.text(label, 0, 0, col, false);
-            d.popMatrix();
-        } else {
-            d.text(label, x + (w - tw) / 2, ty, col, false);
-        }
-    }
-
-    private static void panel(Draw d, int[] r) {
-        if (!State.hudBg) {
-            // soft shadow only, so text stays readable over bright skies
-            d.rounded(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, 5, 0x33000000);
-            return;
-        }
-        d.rounded(r[0], r[1], r[2], r[3], 4, 0xB30D1018);
-        d.rounded(r[0], r[1] + 3, 2, r[3] - 6, 1, State.accent);
-        d.rounded(r[0], r[1], r[2], r[3], 4, 0x14FFFFFF);
-    }
-
     // ------------------------------------------------------------------ crosshair
 
     public static void renderCrosshair(Draw d, Minecraft mc) {
         Crosshair.draw(d, d.width() / 2, d.height() / 2);
     }
 
-    /** Used by the HUD editor to draw a box for each element. */
-    public static void renderEditorElement(Draw d, Minecraft mc, int id, boolean hovered, boolean dragging) {
-        int[] r = rect(mc, d, id, d.width(), d.height());
-        int accent = State.accent;
-        boolean on = elementEnabled(id);
-        d.rounded(r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6, 5, hovered || dragging ? Draw.withAlpha(accent, 0.35f) : Draw.withAlpha(0xFFFFFFFF, 0.10f));
-        if (on) {
-            switch (id) {
-                case EL_FPS -> drawFps(d, mc);
-                case EL_COORDS -> drawCoords(d, mc);
-                case EL_ARMOR -> drawArmor(d, mc);
-                case EL_POTIONS -> drawPotions(d, mc);
-                default -> drawKeystrokes(d, mc);
-            }
-        } else {
-            String label = elementName(id) + " (off)";
-            d.text(label, r[0] + 4, r[1] + 4, 0xFF64748B, false);
-        }
-        if (hovered || dragging) {
-            d.text(elementName(id), r[0] + 4, r[1] - 12, accent, false);
-        }
+    /** Editor hit box around an element (a few pixels of padding). */
+    public static int[] editorHit(Draw d, Minecraft mc, int id, int sw, int sh) {
+        int[] r = rect(d, mc, id, sw, sh);
+        return new int[]{r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6};
     }
 }
