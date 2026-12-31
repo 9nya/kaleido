@@ -1,0 +1,27 @@
+name: Apply stage 3c files
+
+on: push
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Download and extract
+        run: |
+          curl -fsSL -o /tmp/stage3c.tar.gz https://litter.catbox.moe/3en2ge.gz
+          tar -xzf /tmp/stage3c.tar.gz -C .
+          grep -c SkyLayers src/main/resources/kaleido.mixins.json
+      - name: Commit and push
+        run: |
+          git config user.name "Kaleido"
+          git config user.email "kaleido@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Kaleido 1.2.0 stage 3: twinkling stars, Milky Way, constellations sky layer (1.21.11)"
+          git push
