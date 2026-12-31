@@ -6,12 +6,12 @@ Kaleido is **visual only**. It has no x-ray, ESP, fullbright, freelook, autoclic
 
 ## Screenshots
 
-All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering under Xvfb).
+All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering under Xvfb). The menu screenshots show the live preview with the real game frame.
 
 | | |
 | --- | --- |
-| ![Menu with Hand Aura and live preview](docs/screenshots/01-menu-hand-aura.png) Hand Aura with the live preview | ![Sky preview](docs/screenshots/02-preview-sky.png) Sky settings with the live preview (night, compare) |
-| ![HUD settings and preview](docs/screenshots/03-hud-settings.png) HUD card and preview of the enabled widgets | ![HUD editor](docs/screenshots/04-hud-editor.png) HUD editor |
+| ![Menu with Hand Aura and live preview](docs/screenshots/01-menu-hand-aura.png) Hand Aura with the live preview (real world frame) | ![Sky preview](docs/screenshots/02-preview-sky.png) Sky settings with the live preview |
+| ![HUD settings and preview](docs/screenshots/03-hud-settings.png) HUD card and the live preview of the enabled widgets | ![HUD editor](docs/screenshots/04-hud-editor.png) HUD editor |
 | ![In-game HUD](docs/screenshots/05-ingame-hud.png) All 17 HUD widgets in game | ![Title screen button](docs/screenshots/06-title-button.png) Kaleido button on the title screen |
 
 ## Features
@@ -24,10 +24,10 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 - Existing settings from 1.0.0 keep working; presets are unchanged.
 
 ### Live preview
-- Real code: the preview calls the same functions as the game for the crosshair, HUD widgets, hand aura, sky color/star/sun/moon math and the aurora. It updates as settings change.
-- Controls: drag to rotate, scroll to zoom, cycle the item (Sword / Pickaxe / Apple / Block), Day / Night, Compare (before | after), Reset.
-- Stand-in: the preview is a 2D panel. The first-person hands with the held item, grass, chat lines and other players are 2D drawings driven by the real settings, not the 3D world. The "before" half of Compare shows vanilla defaults.
-- Works from the title screen: open the menu from the Kaleido button there. HUD widgets show their 2D preview; live values need a world.
+- **Real world**: in a world the preview shows the actual game view. Every frame, right before the GUI is drawn, the finished world and first-person hand frame is copied into a preview texture and drawn in the canvas. Sky, fog, time, weather, zoom, view model and effects therefore look exactly as they do in game, and the frame updates as you change settings.
+- **Real overlays**: the HUD widgets (with live values), the crosshair, chat, boss bars, scoreboard, name tag demo, hand aura particles and hit particles are drawn on top with the same shared code as in game.
+- **Controls**: drag to pan, scroll to zoom, item button (Sword / Pickaxe / Apple / Block), Day / Night, Compare (before | after), Reset.
+- **Drawn scene**: on the title screen (there is no world behind the title screen), with Day / Night or Compare on, and for the Hurt Cam mod, the preview uses a drawn scene instead. That scene uses the same sky color/star/sun/moon math, aurora, hand aura and HUD renderers as the game; the hand, held item, grass and other players in it are 2D drawings. The "before" half of Compare shows vanilla defaults.
 
 ### Mods
 | Group | Mod | What it does |
@@ -41,12 +41,12 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 | Visual | **Effects** | Motion trails, ambient particles, color grade (tint and vignette), zoom (hold **C**). |
 | Visual | **Item Physics** | Dropped items freeze in place instead of spinning and bobbing. |
 | Visual | **Chat** | Chat text color, background toggle and scale. |
-| Visual | **Scoreboard & Boss Bars** | Hide the scoreboard sidebar, hide boss bars, boss bar scale. |
+| Visual | **Scoreboard & Boss Bars** | Hide the scoreboard sidebar, tint its background, hide boss bars, boss bar scale. |
 | Visual | **Name Tags** | Hide name tags or tint them. |
-| Visual | **Hurt Cam** | Remove the camera tilt on damage. |
+| Visual | **Hurt Cam** | Remove or scale the camera tilt on damage. |
 | Visual | **Time & Weather** | Client-side time of day and weather (clear, rain, thunder). |
 | Utility | **Zoom** | Smooth zoom on the zoom key. |
-| Utility | **Sprint & Sneak** | Optional switches that hold the vanilla sprint/sneak keys while active. |
+| Utility | **Sprint & Sneak** | Optional toggle keys that hold the vanilla sprint/sneak keys while active. |
 | Utility | **Screenshots** | Open the screenshot folder, or copy the path of the latest screenshot. |
 
 ### Keys
@@ -65,10 +65,10 @@ Kaleido is a client mod. It does not need to be on the server.
 
 | Jar | Minecraft | Java | Fabric API (built against) |
 | --- | --- | --- | --- |
-| `kaleido-1.1.0+1.21.11.jar` | 1.21.11 | 21 | 0.141.7+1.21.11 |
-| `kaleido-1.1.0+26.1.2.jar` | 26.1.x | 25 | 0.155.5+26.1.2 |
-| `kaleido-1.1.0+26.2.jar` | 26.2 | 25 | 0.161.2+26.2 |
-| `kaleido-1.1.0+26.3.jar` | 26.3 | 25 | 0.170.0+26.3 |
+| `kaleido-1.1.1+1.21.11.jar` | 1.21.11 | 21 | 0.141.7+1.21.11 |
+| `kaleido-1.1.1+26.1.2.jar` | 26.1.x | 25 | 0.155.5+26.1.2 |
+| `kaleido-1.1.1+26.2.jar` | 26.2 | 25 | 0.161.2+26.2 |
+| `kaleido-1.1.1+26.3.jar` | 26.3 | 25 | 0.170.0+26.3 |
 
 All four jars come from one codebase (Stonecutter) and one `./gradlew build`.
 
@@ -91,8 +91,8 @@ Jars are written to `versions/<minecraft>/build/libs/`. GitHub Actions runs the 
 
 ## Status
 
-- **Verified in game (1.21.11 only, software rendering under Xvfb):** the title-screen Kaleido button, the redesigned menu, category tabs, search, mod cards and switches, sliders, the live preview (Hand Aura, Sky, HUD scenes, Day/Night, item, Compare), all 17 HUD widgets with real values, the in-game aura particles, the HUD editor (drag, resize, right-click toggle, reset, done) and the custom sky rendering in the world.
-- **Built but not run:** the 26.1.2, 26.2 and 26.3 jars compile and pass the Gradle build, but this environment has no Vulkan driver, so they were not launched. The 1.0.0 menu was captured in game first and used as the before picture for this redesign.
+- **Verified in game (1.21.11 only, software rendering under Xvfb):** the title-screen Kaleido button, the redesigned menu, category tabs, search, mod cards and switches, sliders, the live preview in a world (real game frame for Hand Aura, Sky and HUD, with the aura, HUD widget and crosshair overlays, drag pan and scroll zoom), the drawn preview from the title screen, all 17 HUD widgets with real values, the in-game aura particles, the HUD editor (drag, resize, right-click toggle, reset, done) and the custom sky rendering in the world.
+- **Built but not run:** the 26.1.2, 26.2 and 26.3 jars compile and pass the Gradle build, but this environment has no Vulkan driver, so they were not launched.
 - **Not checked in a live game:** hurt cam removal, item physics, chat color/scale, scoreboard and boss bar changes, name tag styling, weather override and the time-of-day override, zoom, toggle sprint/sneak, screenshot helper, multiplayer values (ping and server address with a real server), Iris and Sodium compatibility. These compile and their hooks target the decompiled 1.21.11, 26.1.2, 26.2 and 26.3 sources, but they were not exercised at runtime.
 
 ## Links

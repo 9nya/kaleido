@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1
+
+### Live preview now shows the real game world
+- In a world, the preview shows the actual game view instead of a drawn scene: the finished world and first-person hand frame is copied into a preview texture every frame (right before the GUI pass) and drawn in the canvas. Sky, fog, time, weather, zoom, view model, item physics and effects look exactly as they do in game, and the frame updates as settings change.
+- The HUD widgets with live values, the crosshair, chat, boss bars, scoreboard, name tag demo, hand aura particles and hit particles are drawn on top of the real frame with the same shared code as in game.
+- Drag now pans the view and scroll zooms in the real frame. Day / Night and Compare switch the preview to the drawn scene; the drawn scene is also still used on the title screen, where there is no world, and for Hurt Cam.
+- New hooks: `GuiRendererMixin` (copies the frame), `PreviewWorld` (preview texture), and a texture blit in the `Draw` adapter (version specific, 1.21.11 through 26.3).
+- README updated: preview description, status and the menu screenshots (01, 02, 03, 05) retaken with the real world frame.
+
 ## 1.1.0
 
 ### Menu redesign
@@ -14,7 +23,7 @@
 
 ### Live preview
 - Large live preview panel beside the mods. It updates as you change settings, and can be dragged to rotate and scrolled to zoom.
-- Buttons: item (Sword / Pickaxe / Apple / Block), Day / Night, Compare (before | after), Reset.
+- Buttons: item (Sword / Pickaxe / Apple), Day / Night, Compare (before | after), Reset.
 - What is real: the preview calls the same draw code as the game for the crosshair, the HUD widgets, the hand aura, the sky colors/stars/sun/moon math and the aurora.
 - What is a stand-in: the preview is a 2D panel, not the 3D world. The first-person hands and held item, grass, chat lines and other players are 2D drawings driven by the real settings. The "before" half of Compare uses vanilla defaults.
 
@@ -36,14 +45,14 @@
 - Outline & Crosshair: now also includes target hit particles from 1.0.0 (same settings).
 - Item physics: dropped items freeze in place instead of spinning and bobbing.
 - Chat: text color, background toggle and scale.
-- Scoreboard & boss bars: hide the scoreboard sidebar, hide boss bars and change boss bar scale.
+- Scoreboard & boss bars: hide the scoreboard sidebar, tint the scoreboard background, hide boss bars and change boss bar scale.
 - Name tags: hide name tags, or tint them with a color.
-- Hurt cam: remove the camera tilt when you take damage.
+- Hurt cam: remove the camera tilt when you take damage, or scale the tilt.
 - Time & weather: client-side time-of-day and weather override (clear, rain, thunder).
 
 ### Utility
 - Zoom: hold C (existing).
-- Toggle sprint and toggle sneak: optional switches that hold the vanilla sprint/sneak keys for you while active.
+- Toggle sprint and toggle sneak: optional key toggles that hold the vanilla sprint/sneak keys for you while active.
 - Screenshot helper: opens the screenshot folder and copies the path of the latest screenshot.
 
 ### Release
