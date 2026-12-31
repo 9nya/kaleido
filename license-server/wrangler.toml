@@ -1,0 +1,14 @@
+name = "kaleido-license"
+main = "src/worker.js"
+compatibility_date = "2026-12-31"
+workers_dev = true
+
+# Public key (SPKI, base64). Not a secret; the mod ships the same value.
+# Filled in after the Ed25519 key pair is generated.
+[vars]
+PUBLIC_KEY = "MCowBQYDK2VwAyEA4cjUWYgZ5fuvL0i+IJUBEJ4ook2wZ+oTOithFdAbFZI="
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mod-licenses"
+database_id = "72c76e5d-0a01-4752-9f9e-b77feced90c2"

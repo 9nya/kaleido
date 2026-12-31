@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 (in development)
+
+### License system
+- New Cloudflare Worker + D1 license server in `license-server/` (Ed25519 signed tokens, SHA-256 hashed keys, expiry, 2-device limit, rate limiting, admin create / list / revoke / reset, `admin.js` CLI). See `license-server/README.md`.
+- New activation screen (**License**): key field with Paste, Activate / Check license now, clear status messages and an offline note. The Kaleido button on the title screen opens it while the mod is not activated; the menu header has a License button (wide layout) or icon (narrow layout) and shows an amber "Not activated" banner while unlicensed.
+- Tokens are bound to a random install ID and verified locally with the embedded Ed25519 public key. Offline use works for up to 3 days after the last successful check. Only the key (on activation), the token and the install ID are sent; the key is never stored.
+- While unlicensed every feature is off and settings cannot be changed, with a clear message. The game starts normally and never crashes because of the license.
+
 ## 1.1.1
 
 ### Live preview now shows the real game world

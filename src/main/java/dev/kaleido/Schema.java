@@ -1,5 +1,6 @@
 package dev.kaleido;
 
+import dev.kaleido.license.License;
 import dev.kaleido.ui.HudEditorScreen;
 
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ public final class Schema {
         }
 
         public void set(Object v) {
-            if (setter != null) {
+            if (setter != null && License.isLicensed()) {
                 setter.accept(v);
                 State.recompute();
             }
@@ -96,10 +97,11 @@ public final class Schema {
         }
 
         public boolean isEnabled() {
-            return Boolean.TRUE.equals(enabledGetter.get());
+            return License.isLicensed() && Boolean.TRUE.equals(enabledGetter.get());
         }
 
         public void setEnabled(boolean on) {
+            if (!License.isLicensed()) return;
             enabledSetter.accept(on);
             State.recompute();
         }
@@ -254,7 +256,7 @@ public final class Schema {
         list.add(sky);
 
         // ------------------------------------------------------------ View Model
-        Mod vm = new Mod("viewModel", "View Model", "visual", "hand",
+        Mod vm = new Mod("viewmodel", "View Model", "visual", "hand",
                 () -> Config.get().viewModel.enabled, v -> Config.get().viewModel.enabled = v,
                 () -> { Config.get().viewModel = new Config.ViewModel(); State.recompute(); });
         add(vm, "vm.mainX", "Main Hand X", "", Type.SLIDER, -1.5f, 1.5f, 0.02f, null, null,

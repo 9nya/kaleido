@@ -1,7 +1,9 @@
 package dev.kaleido.mixin.client;
 
+import dev.kaleido.license.License;
 import dev.kaleido.ui.GameCompat;
 import dev.kaleido.ui.KaleidoScreen;
+import dev.kaleido.ui.LicenseScreen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -20,7 +22,8 @@ public abstract class TitleMixin extends Screen {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void kaleido$titleButton(CallbackInfo ci) {
-        this.addRenderableWidget(Button.builder(Component.literal("Kaleido"), b -> GameCompat.openScreen(this.minecraft, new KaleidoScreen()))
+        this.addRenderableWidget(Button.builder(Component.literal("Kaleido"), b -> GameCompat.openScreen(this.minecraft,
+                        License.isLicensed() ? new KaleidoScreen() : new LicenseScreen()))
                 .bounds(this.width - 66, 4, 62, 20).build());
     }
 }

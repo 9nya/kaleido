@@ -1,5 +1,6 @@
 package dev.kaleido;
 
+import dev.kaleido.license.License;
 import dev.kaleido.ui.GameCompat;
 import dev.kaleido.ui.KaleidoScreen;
 import net.fabricmc.api.ClientModInitializer;
@@ -28,6 +29,7 @@ public class KaleidoClient implements ClientModInitializer {
         irisPresent = isLoaded("iris");
         sodiumPresent = isLoaded("sodium");
 
+        License.load();
         Config.load();
         Keys.register();
         ClientTickEvents.END_CLIENT_TICK.register(KaleidoClient::onTick);
@@ -63,6 +65,7 @@ public class KaleidoClient implements ClientModInitializer {
     }
 
     private static void onTick(Minecraft mc) {
+        License.tick();
         if (++compatTimer >= 20) {
             compatTimer = 0;
             updateIrisState();

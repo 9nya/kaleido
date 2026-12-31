@@ -6,6 +6,7 @@ import dev.kaleido.KaleidoClient;
 import dev.kaleido.Screenshots;
 import dev.kaleido.Schema;
 import dev.kaleido.State;
+import dev.kaleido.license.License;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
@@ -67,6 +68,8 @@ public class KaleidoScreen extends Screen {
     private int pItemX, pItemW, pNightX, pNightW, pCmpX, pCmpW, pResetX, pResetY;
     private int presetPopX, presetPopY, presetPopW, presetPopH;
     private int colorPopX, colorPopY;
+    private int licBtnX, licBtnY, licBtnW = 1, licBtnH = 1;
+    private int licChipX, licChipW = 1, licToggleX = -100;
 
     // state
     private int cat;
@@ -254,6 +257,7 @@ public class KaleidoScreen extends Screen {
         searchX = presetsX - 6 - searchW;
         searchY = wy + 4;
         previewToggleX = narrow ? searchX - 4 - 20 : -1;
+        licToggleX = narrow ? previewToggleX - 4 - 20 : -100;
     }
 
     private void buildCards() {
@@ -262,7 +266,7 @@ public class KaleidoScreen extends Screen {
         int px = mainX + 10;
         int pw = mainW - 20;
         int top = wy + headerH + 1;
-        cardsY = top + 6;
+        cardsY = top + 6 + (License.isLicensed() ? 0 : 26);
         int cols = pw < 170 ? 1 : 2;
         cardCols = cols;
         int gap = 4;
@@ -354,6 +358,23 @@ public class KaleidoScreen extends Screen {
         d.text("KALEIDO", wx + 22, ty, TEXT);
         d.text(KaleidoClient.VERSION, wx + 22 + d.textWidth("KALEIDO") + 6, ty + 1, TEXT_MUTE);
 
+        // license chip (wide layout only)
+        if (!narrow) {
+            int lx = wx + 22 + d.textWidth("KALEIDO") + 6 + d.textWidth(KaleidoClient.VERSION) + 10;
+            licChipW = 16 + d.textWidth("License");
+            licChipX = lx;
+            boolean lh = inside(mx, my, lx, wy + 4, licChipW, 20);
+            float la = anim(15, lh);
+            int border = License.isLicensed() ? mix(BORDER, BORDER_HI, la) : mix(0xFF4A3A1C, 0xFFFFB020, la);
+            d.fill(lx, wy + 4, lx + licChipW, wy + 24, mix(HEADER_BG, HOVER_BG, la));
+            d.frame(lx, wy + 4, licChipW, 20, border);
+            d.fill(lx + 6, wy + 11, lx + 10, wy + 15, License.isLicensed() ? accent : 0xFFFFB020);
+            d.text("License", lx + 13, ty + 1, mix(TEXT_DIM, TEXT, la));
+        } else {
+            licChipW = 1;
+            licChipX = -100;
+        }
+
         // close button
         boolean closeHover = inside(mx, my, closeX, wy + 4, 20, 20);
         float ch = anim(11, closeHover);
@@ -386,7 +407,36 @@ public class KaleidoScreen extends Screen {
             d.fill(previewToggleX, wy + 4, previewToggleX + 20, wy + 24, narrowPreview ? CARD_ON : mix(HEADER_BG, HOVER_BG, hv));
             d.frame(previewToggleX, wy + 4, 20, 20, narrowPreview ? accent : mix(BORDER, BORDER_HI, hv));
             Icons.draw(d, "sky", previewToggleX + 4, wy + 10, 1, narrowPreview ? accent : mix(TEXT_DIM, TEXT, hv));
+
+            boolean licHov = inside(mx, my, licToggleX, wy + 4, 20, 20);
+            float lv = anim(16, licHov);
+            boolean licOn = License.isLicensed();
+            d.fill(licToggleX, wy + 4, licToggleX + 20, wy + 24, mix(HEADER_BG, HOVER_BG, lv));
+            d.frame(licToggleX, wy + 4, 20, 20, licOn ? mix(BORDER, BORDER_HI, lv) : mix(0xFF4A3A1C, 0xFFFFB020, lv));
+            Icons.draw(d, "tag", licToggleX + 4, wy + 10, 1, licOn ? mix(TEXT_DIM, TEXT, lv) : mix(0xFFD8A040, 0xFFFFD89A, lv));
         }
+    }
+
+    private void renderLicenseBanner(Draw d, int mx, int my, int accent, int px, int pw, int top) {
+        if (License.isLicensed()) {
+            licBtnW = 1;
+            licBtnH = 1;
+            return;
+        }
+        int bx = px, by = top + 6, bw = pw, bh = 20;
+        d.fill(bx, by, bx + bw, by + bh, 0xFF1A1610);
+        d.frame(bx, by, bw, bh, 0xFF4A3A1C);
+        d.fill(bx, by, bx + 2, by + bh, 0xFFFFB020);
+        licBtnW = 12 + d.textWidth("Activate") + 10;
+        licBtnH = 14;
+        licBtnX = bx + bw - 4 - licBtnW;
+        licBtnY = by + 3;
+        d.text(d.fit("Not activated - all features are off", bw - licBtnW - 16), bx + 8, by + 6, 0xFFFFD89A);
+        boolean hov = inside(mx, my, licBtnX, licBtnY, licBtnW, licBtnH);
+        float a = anim(9001, hov);
+        d.fill(licBtnX, licBtnY, licBtnX + licBtnW, licBtnY + licBtnH, mix(0xFF2A2114, accent, a));
+        d.frame(licBtnX, licBtnY, licBtnW, licBtnH, accent);
+        d.textCentered("Activate", licBtnX + licBtnW / 2, licBtnY + 4, mix(0xFFFFD89A, 0xFFFFFFFF, a));
     }
 
     private void renderSidebar(Draw d, int mx, int my, int accent, float frameDt) {
@@ -420,6 +470,7 @@ public class KaleidoScreen extends Screen {
         int px = mainX + 10;
         int pw = mainW - 20;
         int top = wy + headerH + 1;
+        renderLicenseBanner(d, mx, my, accent, px, pw, top);
 
         // ---- mod cards grid
         List<Schema.Mod> visible = visibleMods();
@@ -753,6 +804,14 @@ public class KaleidoScreen extends Screen {
             narrowPreview = !narrowPreview;
             return true;
         }
+        if (inside(mx, my, licChipX, wy + 4, licChipW, 20) || inside(mx, my, licToggleX, wy + 4, 20, 20)) {
+            GameCompat.openScreen(minecraft, new LicenseScreen());
+            return true;
+        }
+        if (!License.isLicensed() && inside(mx, my, licBtnX, licBtnY, licBtnW, licBtnH)) {
+            GameCompat.openScreen(minecraft, new LicenseScreen());
+            return true;
+        }
         if (inside(mx, my, searchX, searchY, searchW, 20)) {
             searchFocused = true;
             dragSlider = null;
@@ -808,6 +867,10 @@ public class KaleidoScreen extends Screen {
                 if (my >= cardsY && my <= cardsY + cardsH) {
                     boolean onToggle = mx >= c.x + c.w - 32 && my <= c.y + 18;
                     if (onToggle) {
+                        if (!License.isLicensed()) {
+                            toast("Activate Kaleido to turn features on");
+                            return true;
+                        }
                         boolean now = c.mod.toggle();
                         Config.save();
                         toast(c.mod.name + (now ? " on" : " off"));
@@ -840,6 +903,10 @@ public class KaleidoScreen extends Screen {
             for (Row r : rows) {
                 if (!inside(mx, my, r.x, r.y, r.w, r.h - 1)) continue;
                 Schema.Setting s = r.setting;
+                if (!License.isLicensed()) {
+                    toast("Not activated - all features are off");
+                    return true;
+                }
                 int right = r.x + r.w - 4;
                 switch (s.type) {
                     case TOGGLE:

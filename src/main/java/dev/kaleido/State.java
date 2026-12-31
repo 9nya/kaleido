@@ -218,6 +218,60 @@ public final class State {
         weather = c.timeWeather.enabled ? c.timeWeather.weather : 0;
 
         accent = c.accent | 0xFF000000;
+
+        // Without a valid license every feature is off. Configuration is untouched.
+        if (!dev.kaleido.license.License.isLicensed()) {
+            skyActive = false;
+            timeOverride = false;
+            fogActive = false;
+            outlineActive = false;
+            crosshairActive = false;
+            hitActive = false;
+            trailsActive = false;
+            ambientActive = false;
+            gradeActive = false;
+            zoomEnabled = false;
+            zoomHeld = false;
+            zoomCurrent = 1.0f;
+            vmActive = false;
+            reduceEquip = false;
+            reduceEat = false;
+            hudActive = false;
+            hudFps = false;
+            hudCoords = false;
+            hudArmor = false;
+            hudPotions = false;
+            hudKeystrokes = false;
+            hudCpsLeft = false;
+            hudCpsRight = false;
+            hudPing = false;
+            hudDirection = false;
+            hudBiome = false;
+            hudClock = false;
+            hudSession = false;
+            hudMemory = false;
+            hudServer = false;
+            hudItem = false;
+            hudCombo = false;
+            hudReach = false;
+            auraActive = false;
+            auraMain = false;
+            auraOff = false;
+            zoomKeyEnabled = false;
+            toggleSprint = false;
+            toggleSneak = false;
+            screenshotHelper = false;
+            itemPhysics = false;
+            chatActive = false;
+            chatColorEnabled = false;
+            scoreboardHide = false;
+            bossHide = false;
+            nameTagsActive = false;
+            nameTagHide = false;
+            nameTagColorEnabled = false;
+            hurtCamOff = false;
+            weather = 0;
+        }
     }
 
     private static long lastZoomNanos;

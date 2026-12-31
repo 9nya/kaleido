@@ -4,6 +4,8 @@ A client-side visual customization mod for Minecraft Java Edition. Kaleido adds 
 
 Kaleido is **visual only**. It has no x-ray, ESP, fullbright, freelook, autoclicker or reach changes. Every feature has an on/off switch.
 
+> **Version 1.2.0 is in development** (license system, visual upgrade). The published release is still **v1.1.1**.
+
 ## Screenshots
 
 All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering under Xvfb). The menu screenshots show the live preview with the real game frame.
@@ -13,6 +15,7 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 | ![Menu with Hand Aura and live preview](docs/screenshots/01-menu-hand-aura.png) Hand Aura with the live preview (real world frame) | ![Sky preview](docs/screenshots/02-preview-sky.png) Sky settings with the live preview |
 | ![HUD settings and preview](docs/screenshots/03-hud-settings.png) HUD card and the live preview of the enabled widgets | ![HUD editor](docs/screenshots/04-hud-editor.png) HUD editor |
 | ![In-game HUD](docs/screenshots/05-ingame-hud.png) All 17 HUD widgets in game | ![Title screen button](docs/screenshots/06-title-button.png) Kaleido button on the title screen |
+| ![Activation screen](docs/screenshots/07-license.png) License activation screen (shown with a revoked test key) | |
 
 ## Features
 
@@ -51,6 +54,17 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 
 ### Keys
 - **Right Shift**: open/close the menu. **C**: zoom. Toggle sprint and toggle sneak keys exist in the menu and in **Options → Controls → Kaleido**. All are rebindable.
+
+## License
+
+Kaleido 1.2.0 needs a license key to turn its features on.
+
+- **Activate:** click **Kaleido** on the title screen while not activated, or the **License** button in the menu header. Type or paste your key (`KLD-XXXX-XXXX-XXXX-XXXX`) and press **Activate**. The key is checked online once; the license key itself is never stored.
+- **Offline:** after a successful check the game works offline for up to 3 days. After that it needs one online check to continue.
+- **Devices:** one key works on up to 2 installations. A seller can reset the devices of a key so it can be activated again.
+- **Not activated:** all features are off, the menu shows an amber "Not activated" banner, and the game starts normally without crashing.
+- **What is sent:** only the key (on activation), the signed token and a random install ID. The token is an Ed25519-signed message verified with a public key built into the mod.
+- The license server (Cloudflare Worker + D1) lives in [`license-server/`](license-server/README.md).
 
 ## Install
 
@@ -91,7 +105,9 @@ Jars are written to `versions/<minecraft>/build/libs/`. GitHub Actions runs the 
 
 ## Status
 
-- **Verified in game (1.21.11 only, software rendering under Xvfb):** the title-screen Kaleido button, the redesigned menu, category tabs, search, mod cards and switches, sliders, the live preview in a world (real game frame for Hand Aura, Sky and HUD, with the aura, HUD widget and crosshair overlays, drag pan and scroll zoom), the drawn preview from the title screen, all 17 HUD widgets with real values, the in-game aura particles, the HUD editor (drag, resize, right-click toggle, reset, done) and the custom sky rendering in the world.
+- **Verified in game (1.21.11, release 1.1.1 features, software rendering under Xvfb):** the title-screen Kaleido button, the redesigned menu, category tabs, search, mod cards and switches, sliders, the live preview in a world (real game frame for Hand Aura, Sky and HUD, with the aura, HUD widget and crosshair overlays, drag pan and scroll zoom), the drawn preview from the title screen, all 17 HUD widgets with real values, the in-game aura particles, the HUD editor (drag, resize, right-click toggle, reset, done) and the custom sky rendering in the world.
+- **Verified in game for 1.2.0 (1.21.11, Windows, Gradle client):** the license screen (1.21.11, key entry, Paste button, Enter to activate) with not activated, key not found, expired key, revoked key, device limit reached, reset then re-activate, and activated states; the startup re-check clearing the license when a key was revoked. Server tests 47/47 and mod-side token tests 15/15 pass (valid, wrong, expired, revoked, third device, tampered token, offline grace window).
+- **Not checked in game for 1.2.0:** the "Not activated" banner and settings lock inside the in-game menu (needs a world; the menu was opened only from the title screen), a live offline run (grace window covered by unit tests only), and the 26.1.2 / 26.2 / 26.3 jars (compile only, no Vulkan driver here).
 - **Built but not run:** the 26.1.2, 26.2 and 26.3 jars compile and pass the Gradle build, but this environment has no Vulkan driver, so they were not launched.
 - **Not checked in a live game:** hurt cam removal, item physics, chat color/scale, scoreboard and boss bar changes, name tag styling, weather override and the time-of-day override, zoom, toggle sprint/sneak, screenshot helper, multiplayer values (ping and server address with a real server), Iris and Sodium compatibility. These compile and their hooks target the decompiled 1.21.11, 26.1.2, 26.2 and 26.3 sources, but they were not exercised at runtime.
 
