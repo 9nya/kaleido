@@ -2,14 +2,22 @@ package dev.kaleido.ui;
 
 import dev.kaleido.HudData;
 import dev.kaleido.State;
+//? if <26.3 {
+/*import com.mojang.blaze3d.textures.GpuSampler;
+import com.mojang.blaze3d.textures.GpuTextureView;
+*///?} else {
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
 /**
- * Live preview canvas for the menu. It draws with the same shared code as the game where possible:
- * the crosshair renderer, the HUD element renderer, the hand aura particle field and the sky colour
- * maths are the ones used in game. The first person hand and the target cube are 2D stand-ins driven
- * by the same view model and outline values.
+ * Live preview canvas for the menu. In a world it shows the real game frame (the world and the
+ * first person hand, copied from the main render target), with the real HUD, crosshair, chat
+ * and hand aura renderers drawn on top. On the title screen, and for the Day/Night and Compare
+ * buttons and the Hurt Cam mod, it falls back to a drawn scene that uses the same sky maths,
+ * hand aura and HUD renderers as the game.
  */
 public final class Preview {
     public static final String[] ITEM_NAMES = {"Sword", "Pickaxe", "Apple", "Block"};
@@ -98,10 +106,27 @@ public final class Preview {
 
     // ------------------------------------------------------------------ entry
 
+    /** True when this mod's preview should use the real game frame (if one is available). */
+    public boolean worldWanted(String modId) {
+        if (compare || night) return false;
+        return !"hurtCam".equals(modId);
+    }
+
+    /** True when the preview is drawing the real game frame right now. */
+    public boolean showingWorld(Minecraft mc, String modId) {
+        return worldWanted(modId) && mc.level != null && mc.player != null && PreviewWorld.usable();
+    }
+
     /** Renders the preview canvas at (x, y, w, h) for the given mod. */
     public void render(Draw d, String modId, int x, int y, int w, int h) {
         Minecraft mc = Minecraft.getInstance();
         float t = (System.currentTimeMillis() % 600000L) / 1000f;
+        if (showingWorld(mc, modId)) {
+            d.scissor(x, y, x + w, y + h);
+            worldScene(d, mc, modId, x, y, w, h);
+            d.unscissor();
+            return;
+        }
         if (compare) {
             int half = w / 2;
             d.scissor(x, y, x + half, y + h);
@@ -128,6 +153,84 @@ public final class Preview {
         d.translate(x, y);
         scene(d, mc, modId, w, h, t, before);
         d.popMatrix();
+    }
+
+    // ------------------------------------------------------------------ real world frame
+
+    /** Draws the captured game frame cropped for the canvas, then the mod overlays on top. */
+    private void worldScene(Draw d, Minecraft mc, String modId, int x, int y, int w, int h) {
+        GpuTextureView view = PreviewWorld.view();
+        GpuSampler sampler = PreviewWorld.sampler();
+        int tw = PreviewWorld.width(), th = PreviewWorld.height();
+        if (view == null || sampler == null || tw <= 0 || th <= 0) return;
+        // cover the canvas with the source frame, then apply zoom and horizontal pan (drag)
+        float aspect = w / (float) h;
+        float srcW = tw, srcH = th;
+        if (tw / (float) th > aspect) srcW = th * aspect;
+        else srcH = tw / aspect;
+        float z = Mth.clamp(zoom, 0.8f, 1.5f);
+        srcW = Math.min(tw, srcW / z);
+        srcH = Math.min(th, srcH / z);
+        float cx = tw / 2f + (-yaw / 55f) * 0.24f * tw;
+        float cy = th / 2f;
+        float sx0 = Mth.clamp(cx - srcW / 2f, 0f, tw - srcW);
+        float sy0 = Mth.clamp(cy - srcH / 2f, 0f, th - srcH);
+        d.fill(x, y, x + w, y + h, 0xFF000000);
+        d.texture(view, sampler, x, y, x + w, y + h, sx0 / tw, (sx0 + srcW) / tw, sy0 / th, (sy0 + srcH) / th);
+        d.pushMatrix();
+        d.translate(x, y);
+        worldOverlay(d, mc, modId, w, h);
+        d.popMatrix();
+    }
+
+    /** Overlays drawn on top of the real frame (the frame itself has no HUD and no crosshair). */
+    private void worldOverlay(Draw d, Minecraft mc, String modId, int w, int h) {
+        float t = (System.currentTimeMillis() % 600000L) / 1000f;
+        switch (modId == null ? "" : modId) {
+            case "aura", "viewModel", "screenshots", "move" -> auraOverlay(d, w, h, t);
+            case "effects", "zoom" -> {
+                if (State.gradeActive) {
+                    d.fill(0, 0, w, h, Draw.withAlpha(State.gradeTint | 0xFF000000, State.gradeStrength));
+                    float v = State.gradeVignette;
+                    if (v > 0.01f) {
+                        int edge = Math.round(Math.min(w, h) * 0.3f * v + 4);
+                        int dark = Draw.withAlpha(0xFF000000, 0.55f * v);
+                        d.gradient(0, 0, w, edge, dark, 0);
+                        d.gradient(0, h - edge, w, h, 0, dark);
+                        d.gradient(0, 0, edge, h, dark, 0);
+                        d.gradient(w - edge, 0, w, h, 0, dark);
+                    }
+                }
+            }
+            case "target" -> {
+                hitBurst(d, w / 2, h / 2, t);
+                if (State.crosshairActive) Crosshair.draw(d, w / 2, h / 2);
+                else vanillaCrosshair(d, w / 2, h / 2);
+            }
+            case "hud" -> {
+                if (State.hudActive) drawHudElements(d, mc, w, h, 0.75f);
+            }
+            case "chat" -> chatLinesFor(d, w, h, false);
+            case "overlay" -> drawBossBoard(d, w, h, false);
+            case "nameTags" -> drawNameTagDemo(d, w, h, false);
+            case "itemPhysics" -> drawItemDemo(d, w, h, t, false);
+            default -> {}
+        }
+    }
+
+    /** Hand aura around the real first person hands, at the same relative anchors as in game. */
+    private void auraOverlay(Draw d, int w, int h, float t) {
+        if (!State.auraActive) return;
+        float sf = h / 360f;
+        float sc = Math.max(0.4f, sf);
+        if (State.auraMain) {
+            HandAura.draw(d, w - 62f * sf + (State.vmActive ? State.vmMainX * 90f * sf : 0f), h - 92f * sf - (State.vmActive ? State.vmMainY * 90f * sf : 0f), sc * HandAura.mainScale(), t,
+                    State.auraMainStyle, State.auraMainColor, State.auraMainSize, State.auraMainSpeed, State.auraMainOpacity);
+        }
+        if (State.auraOff) {
+            HandAura.draw(d, 62f * sf + (State.vmActive ? State.vmOffX * 90f * sf : 0f), h - 92f * sf - (State.vmActive ? State.vmOffY * 90f * sf : 0f), sc * HandAura.offScale(), t,
+                    State.auraOffStyle, State.auraOffColor, State.auraOffSize, State.auraOffSpeed, State.auraOffOpacity);
+        }
     }
 
     private void scene(Draw d, Minecraft mc, String modId, int w, int h, float t, boolean before) {
@@ -280,25 +383,28 @@ public final class Preview {
         }
 
         // hit particles burst on the cube (deterministic, looping)
-        if (State.hitActive) {
-            int n = Math.max(1, Math.round(State.hitCount));
-            float phase = (t * 0.9f) % 1f;
-            for (int i = 0; i < n; i++) {
-                float ang = (float) (i * 2.39996);
-                float dist = (6 + 22 * phase) * (0.6f + 0.4f * frac(i * 0.618f));
-                int px = cx + Math.round((float) Math.cos(ang) * dist);
-                int py = cy - 4 + Math.round((float) Math.sin(ang) * dist * 0.7f - phase * 8f);
-                int ps = Math.max(1, Math.round(State.hitSize * 2.5f));
-                int a = (int) (255 * (1f - phase));
-                d.fill(px, py, px + ps, py + ps, Draw.withAlpha(State.hitColor | 0xFF000000, a / 255f));
-            }
-        }
+        hitBurst(d, cx, cy, t);
 
         // the real crosshair renderer, exactly as in game
         if (State.crosshairActive) {
             Crosshair.draw(d, cx, cy);
         } else {
             vanillaCrosshair(d, cx, cy);
+        }
+    }
+
+    private static void hitBurst(Draw d, int cx, int cy, float t) {
+        if (!State.hitActive) return;
+        int n = Math.max(1, Math.round(State.hitCount));
+        float phase = (t * 0.9f) % 1f;
+        for (int i = 0; i < n; i++) {
+            float ang = (float) (i * 2.39996);
+            float dist = (6 + 22 * phase) * (0.6f + 0.4f * frac(i * 0.618f));
+            int px = cx + Math.round((float) Math.cos(ang) * dist);
+            int py = cy - 4 + Math.round((float) Math.sin(ang) * dist * 0.7f - phase * 8f);
+            int ps = Math.max(1, Math.round(State.hitSize * 2.5f));
+            int a = (int) (255 * (1f - phase));
+            d.fill(px, py, px + ps, py + ps, Draw.withAlpha(State.hitColor | 0xFF000000, a / 255f));
         }
     }
 
@@ -424,7 +530,11 @@ public final class Preview {
         int gy = Math.round(h * 0.62f);
         d.fill(0, gy, w, h, 0xFF44682E);
         if (before || !State.hudActive) return;
-        float s = 0.75f;
+        drawHudElements(d, mc, w, h, 0.75f);
+    }
+
+    /** The real HUD widget renderer, laid out in two columns inside a w x h area. */
+    private static void drawHudElements(Draw d, Minecraft mc, int w, int h, float s) {
         int colX = 4, y = 4;
         int colW = Math.round(w * 0.5f);
         for (int id = 0; id < HudRenderer.ELEMENT_COUNT; id++) {
@@ -447,20 +557,19 @@ public final class Preview {
         d.gradient(0, 0, w, h, night ? 0xFF141C30 : 0xFF5C82C8, night ? 0xFF1D2740 : 0xFF8FAAD6);
         int gy = Math.round(h * 0.62f);
         d.fill(0, gy, w, h, 0xFF44682E);
-        if (before) {
+        chatLinesFor(d, w, h, before);
+    }
+
+    private static void chatLinesFor(Draw d, int w, int h, boolean before) {
+        if (before || !State.chatActive) {
             chatLines(d, w, h, 1f, false, 0xFFFFFFFF);
             return;
         }
-        if (!State.chatActive) {
-            chatLines(d, w, h, 1f, false, 0xFFFFFFFF);
-            return;
-        }
-        boolean colorOn = State.chatColorEnabled;
-        int col = colorOn ? (State.chatColor | 0xFF000000) : 0xFFFFFFFF;
+        int col = State.chatColorEnabled ? (State.chatColor | 0xFF000000) : 0xFFFFFFFF;
         chatLines(d, w, h, State.chatScale, true, col);
     }
 
-    private void chatLines(Draw d, int w, int h, float scale, boolean bg, int col) {
+    private static void chatLines(Draw d, int w, int h, float scale, boolean bg, int col) {
         String[] lines = {"Steve joined the game", "Alex: nice view", "Kaleido preview"};
         int lh = Math.round(10 * scale);
         int blockH = lines.length * lh + 2;
@@ -481,6 +590,10 @@ public final class Preview {
         d.gradient(0, 0, w, h, night ? 0xFF141C30 : 0xFF5C82C8, night ? 0xFF1D2740 : 0xFF8FAAD6);
         int gy = Math.round(h * 0.62f);
         d.fill(0, gy, w, h, 0xFF44682E);
+        drawBossBoard(d, w, h, before);
+    }
+
+    private static void drawBossBoard(Draw d, int w, int h, boolean before) {
         boolean hideBoard = !before && State.scoreboardHide;
         boolean hideBoss = !before && State.bossHide;
         float bs = before ? 1f : State.bossScale;
@@ -510,6 +623,10 @@ public final class Preview {
         d.gradient(0, 0, w, h, night ? 0xFF141C30 : 0xFF5C82C8, night ? 0xFF1D2740 : 0xFF8FAAD6);
         int gy = Math.round(h * 0.62f);
         d.fill(0, gy, w, h, 0xFF44682E);
+        drawNameTagDemo(d, w, h, before);
+    }
+
+    private static void drawNameTagDemo(Draw d, int w, int h, boolean before) {
         // a simple player figure
         int cx = w / 2, fy = Math.round(h * 0.56f);
         d.fill(cx - 8, fy, cx + 8, fy + 24, 0xFF3D7FB8);      // body
@@ -553,6 +670,10 @@ public final class Preview {
         d.gradient(0, 0, w, h, night ? 0xFF141C30 : 0xFF5C82C8, night ? 0xFF1D2740 : 0xFF8FAAD6);
         int gy = Math.round(h * 0.66f);
         d.fill(0, gy, w, h, 0xFF44682E);
+        drawItemDemo(d, w, h, t, before);
+    }
+
+    private static void drawItemDemo(Draw d, int w, int h, float t, boolean before) {
         boolean still = !before && State.itemPhysics;
         float bob = still ? 0f : (float) (Math.sin(t * 2.4) * 3.0);
         float spin = still ? 0f : ((t * 90f) % 360f);
