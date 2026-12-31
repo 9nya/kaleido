@@ -1,10 +1,13 @@
 package dev.kaleido.ui;
 
 import dev.kaleido.Config;
+import dev.kaleido.HudData;
 import dev.kaleido.KaleidoClient;
+import dev.kaleido.Screenshots;
 import dev.kaleido.Schema;
 import dev.kaleido.State;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
@@ -18,59 +21,99 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
- * The Kaleido menu: a fully custom-drawn screen with a category sidebar, search,
- * animated settings, colour picker, presets and a live preview.
+ * The Kaleido menu: a flat, hand-built client panel. Category sidebar, search, mod cards with
+ * on/off switches, a settings panel for the selected mod and a live preview canvas.
+ * Square corners, 1px borders, 4px spacing grid, one accent colour, short 120-180 ms animations.
  */
 public class KaleidoScreen extends Screen {
-    private static final int[] PALETTE = {
-            0xFFFFFFFF, 0xFFB8C0CC, 0xFF6B7280, 0xFF1F2430,
-            0xFFFF4D4D, 0xFFFF8A3D, 0xFFFFD23F, 0xFF9BE564,
-            0xFF2ED573, 0xFF00E5FF, 0xFF38BDF8, 0xFF3B82F6,
-            0xFF8B5CF6, 0xFFC084FC, 0xFFFF4FD8, 0xFFFF8FB1,
-            0xFFFF7E5F, 0xFFB91C1C, 0xFFF5E6C8, 0xFF000000
-    };
-    private static final int[] ACCENTS = {
-            0xFF8B5CF6, 0xFF00E5FF, 0xFFFF4FD8, 0xFFFF8A5B, 0xFF4ADE80, 0xFFFFD23F
-    };
+    // palette (flat, no gradients)
+    private static final int WINDOW_BG = 0xFF0D0F13;
+    private static final int HEADER_BG = 0xFF12151A;
+    private static final int SIDEBAR_BG = 0xFF101216;
+    private static final int CARD_BG = 0xFF15181E;
+    private static final int CARD_ON = 0xFF1A1E26;
+    private static final int HOVER_BG = 0xFF1C2029;
+    private static final int ROW_BG = 0xFF12151B;
+    private static final int INPUT_BG = 0xFF0A0C10;
+    private static final int BORDER = 0xFF23272F;
+    private static final int BORDER_HI = 0xFF3A404D;
+    private static final int TRACK = 0xFF262B34;
+    private static final int TEXT = 0xFFE7E9EE;
+    private static final int TEXT_DIM = 0xFF8B929E;
+    private static final int TEXT_MUTE = 0xFF5C6270;
 
-    // layout
-    private int px, py, pw, ph, sidebarW, contentX, contentW, contentTop, contentBottom, previewX, previewW;
+    private static final int[] PALETTE = {
+            0xFFFFFFFF, 0xFFC9D1DB, 0xFF8B929E, 0xFF3A404D, 0xFF111318,
+            0xFFFF5A5A, 0xFFFF8A3D, 0xFFFFD23F, 0xFF9BE564, 0xFF4ADE80,
+            0xFF2ED3B7, 0xFF38BDF8, 0xFF3F8CFF, 0xFF6366F1, 0xFFA855F7,
+            0xFFFF5CC8, 0xFFFF8FB1, 0xFFC9A27E, 0xFF7C5CFF, 0xFF00E5FF
+    };
+    private static final String[] CAT_ICONS = {"fx", "aura", "hud", "sky", "move"};
+
+    private static final float ANIM_SECONDS = 0.15f;
+
+    // layout (rebuilt every frame)
+    private int wx, wy, ww, wh, headerH, sidebarW, mainX, mainW, previewX = -1, previewW;
+    private int cardsY, cardsH, settingsY, listY, listH;
+    private int searchX, searchY, searchW, presetsX, presetsW, closeX, previewToggleX;
+    private boolean narrow, narrowPreview;
+    private int cvX, cvY, cvW, cvH;
+    private int pItemX, pItemW, pNightX, pNightW, pCmpX, pCmpW, pResetX, pResetY;
+    private int presetPopX, presetPopY, presetPopW, presetPopH;
+    private int colorPopX, colorPopY;
 
     // state
-    private int category;
-    private float highlightY = -1f;
-    private float scroll, scrollTarget;
-    private float openAnim;
-    private long openedAt;
+    private int cat;
+    private String selectedMod = "aura";
     private String search = "";
-    private boolean searchFocused = true;
-    private long lastBlink;
-    private final List<Row> rows = new ArrayList<>();
-    private float[] hoverAnim = new float[128];
-    private Schema.Setting draggingSlider;
-    private Schema.Setting openColor;
-    private int popupX, popupY;
-    private boolean presetOpen;
-    private int scrollPage;
+    private boolean searchFocused;
+    private double settingsScroll, settingsTarget, gridScroll, gridTarget;
+    private float tabY = -1f;
+    private long lastFrame = System.nanoTime();
+    private long openedAt = System.nanoTime();
     private String toast = "";
     private long toastUntil;
-    private long lastFrame = System.currentTimeMillis();
-    private float presetRowHover = -1f;
-    private int deleteHover = -1;
-    private float[] accentHover = new float[ACCENTS.length];
+    private Schema.Setting dragSlider;
+    private int dragSliderX, dragSliderW;
+    private int dragPreview = -1;
+    private double dragPrevX;
+    private Schema.Setting colorOpen;
+    private boolean presetOpen;
+    private String presetInput = "";
+    private boolean presetNameFocused;
+    private int presetHover = -1;
+
+    private final Preview preview = new Preview();
+    private final List<Card> cards = new ArrayList<>();
+    private final List<Row> rows = new ArrayList<>();
+    private final Map<Integer, float[]> animStates = new HashMap<>();
+    private int cardCols = 2;
+    private int cardFullH;
+
+    private static final class Card {
+        Schema.Mod mod;
+        int x, y, w, h;
+    }
+
+    private static final class Row {
+        Schema.Setting setting;
+        int x, y, w, h;
+    }
 
     public KaleidoScreen() {
         super(Component.literal("Kaleido"));
     }
 
-    private static final class Row {
-        String header;
-        Schema.Setting setting;
-        int x, y, w, h;
+    /** Opens the menu (from the HUD editor or a key). */
+    public static void openNow() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        GameCompat.openScreen(mc, new KaleidoScreen());
     }
 
     // ------------------------------------------------------------------ version glue
@@ -88,25 +131,878 @@ public class KaleidoScreen extends Screen {
     //?}
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return handleClick(event.x(), event.y(), event.button());
+    protected void init() {
+        lastFrame = System.nanoTime();
+        openedAt = lastFrame;
+        if (Schema.mod(selectedMod) == null) selectedMod = Schema.mods().get(0).id;
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        return handleRelease(event.x(), event.y(), event.button());
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void onClose() {
+        Config.save();
+        if (minecraft != null) {
+            if (minecraft.player == null) {
+                GameCompat.openScreen(minecraft, new TitleScreen());
+            } else {
+                GameCompat.openScreen(minecraft, null);
+            }
+        }
+    }
+
+    private void toast(String text) {
+        toast = text;
+        toastUntil = System.nanoTime() + 1_900_000_000L;
+    }
+
+    // ------------------------------------------------------------------ animation helpers
+
+    /** Frame delta in seconds, clamped. */
+    private float frameDt = 0.016f;
+
+    private float dt() {
+        long now = System.nanoTime();
+        float d = Math.min(0.1f, (now - lastFrame) / 1_000_000_000f);
+        lastFrame = now;
+        frameDt = Math.max(d, 0.0001f);
+        return frameDt;
+    }
+
+    /**
+     * Stored hover/toggle state. The animation itself is time based: each value remembers the
+     * time of its last change and the draw code asks for the eased value, so it finishes in
+     * about 150 ms no matter how many frames are rendered.
+     */
+    private float anim(int key, boolean on) {
+        return anim(key, on, 1f);
+    }
+
+    private float anim(int key, boolean on, float weight) {
+        float[] a = animStates.computeIfAbsent(key, k -> new float[]{on ? 1f : 0f, on ? 1f : 0f});
+        float target = on ? 1f : 0f;
+        if (a[1] != target) {
+            a[1] = target;
+        }
+        float t = Math.min(1f, frameDt / ANIM_SECONDS) * weight;
+        if (a[0] < target) a[0] = Math.min(target, a[0] + t);
+        else if (a[0] > target) a[0] = Math.max(target, a[0] - t);
+        float e = a[0];
+        return e * e * (3f - 2f * e);
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private static int mix(int a, int b, float t) {
+        return Draw.lerpColor(a, b, t);
+    }
+
+    // ------------------------------------------------------------------ layout
+
+    private Schema.Mod selected() {
+        Schema.Mod m = Schema.mod(selectedMod);
+        return m != null ? m : Schema.mods().get(0);
+    }
+
+    private List<Schema.Mod> visibleMods() {
+        String q = search.trim().toLowerCase(Locale.ROOT);
+        String catId = Schema.categories().get(cat).id;
+        List<Schema.Mod> out = new ArrayList<>();
+        for (Schema.Mod m : Schema.mods()) {
+            if (!catId.equals("all") && !m.category.equals(catId)) continue;
+            if (!q.isEmpty() && !modMatches(m, q)) continue;
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static boolean modMatches(Schema.Mod m, String q) {
+        if (m.name.toLowerCase(Locale.ROOT).contains(q)) return true;
+        for (Schema.Setting s : m.settings) {
+            if (s.label.toLowerCase(Locale.ROOT).contains(q)) return true;
+        }
+        return false;
+    }
+
+    private void layout() {
+        ww = Math.min(width - 8, 900);
+        wh = Math.min(height - 8, 560);
+        wx = (width - ww) / 2;
+        wy = (height - wh) / 2;
+        headerH = 28;
+        narrow = ww < 560;
+        sidebarW = narrow ? 92 : 112;
+        if (narrow) {
+            previewW = 0;
+            previewX = -1;
+        } else {
+            previewW = Mth.clamp(ww / 3, 180, 260);
+            previewX = wx + ww - previewW;
+        }
+        mainX = wx + sidebarW;
+        mainW = previewX > 0 ? previewX - mainX : wx + ww - mainX;
+
+        closeX = wx + ww - 4 - 20;
+        presetsW = 14 + font.width("Presets") + 10;
+        presetsX = closeX - 4 - presetsW;
+        searchW = Mth.clamp(mainW - 150, 70, 150);
+        searchX = presetsX - 6 - searchW;
+        searchY = wy + 4;
+        previewToggleX = narrow ? searchX - 4 - 20 : -1;
+    }
+
+    private void buildCards() {
+        cards.clear();
+        List<Schema.Mod> mods = visibleMods();
+        int px = mainX + 10;
+        int pw = mainW - 20;
+        int top = wy + headerH + 1;
+        cardsY = top + 6;
+        int cols = pw < 170 ? 1 : 2;
+        cardCols = cols;
+        int gap = 4;
+        int cw = (pw - gap * (cols - 1)) / cols;
+        int chh = 36;
+        int n = mods.size();
+        int fullH = n == 0 ? 0 : (int) Math.ceil(n / (double) cols) * (chh + gap) - gap;
+        cardFullH = fullH;
+        int avail = Math.max(40, Math.round((wy + wh - top - 14) * 0.46f));
+        int wholeRows = Math.max(1, avail / (chh + gap));
+        cardsH = Math.min(fullH, wholeRows * (chh + gap) - gap);
+        float maxScroll = Math.max(0f, fullH - cardsH);
+        gridTarget = Mth.clamp((float) gridTarget, 0f, maxScroll);
+        gridScroll += (gridTarget - gridScroll) * Math.min(1f, 0.35f);
+        for (int i = 0; i < n; i++) {
+            Card c = new Card();
+            c.mod = mods.get(i);
+            c.x = px + (i % cols) * (cw + gap);
+            c.y = cardsY + (i / cols) * (chh + gap) - Math.round((float) gridScroll);
+            c.w = cw;
+            c.h = chh;
+            cards.add(c);
+        }
+    }
+
+    private void buildRows() {
+        rows.clear();
+        Schema.Mod mod = selected();
+        settingsY = cardsY + cardsH + 8;
+        listY = settingsY + 16;
+        listH = Math.max(0, wy + wh - 6 - listY);
+        String q = search.trim().toLowerCase(Locale.ROOT);
+        int rowH = 20;
+        int y = listY;
+        int full = 0;
+        for (Schema.Setting s : mod.settings) {
+            if (!q.isEmpty() && !s.label.toLowerCase(Locale.ROOT).contains(q)) continue;
+            full += rowH;
+        }
+        float maxScroll = Math.max(0f, full - listH + 2);
+        settingsTarget = Mth.clamp((float) settingsTarget, 0f, maxScroll);
+        settingsScroll += (settingsTarget - settingsScroll) * Math.min(1f, 0.35f);
+        for (Schema.Setting s : mod.settings) {
+            if (!q.isEmpty() && !s.label.toLowerCase(Locale.ROOT).contains(q)) continue;
+            Row r = new Row();
+            r.setting = s;
+            r.x = mainX + 10;
+            r.w = mainW - 20;
+            r.y = y - Math.round((float) settingsScroll);
+            r.h = rowH;
+            rows.add(r);
+            y += rowH;
+        }
+    }
+
+    // ------------------------------------------------------------------ render
+
+    private void renderScreen(Draw d, int mx, int my) {
+        float frameDt = dt();
+        layout();
+        buildCards();
+        buildRows();
+        int accent = State.accent;
+        long now = System.nanoTime();
+        float ease = 1f - (float) Math.exp(-(now - openedAt) / 1_000_000_000f / 0.07f);
+
+        d.fill(0, 0, d.width(), d.height(), 0xC0060709);
+        d.fill(wx, wy, wx + ww, wy + wh, WINDOW_BG);
+        d.frame(wx, wy, ww, wh, BORDER);
+
+        renderHeader(d, mx, my, accent);
+        renderSidebar(d, mx, my, accent, frameDt);
+        if (narrow && narrowPreview) {
+            renderPreviewPanel(d, mx, my, mainX, wy + headerH + 1, mainW, wy + wh - 1 - (wy + headerH + 1), accent, true);
+        } else {
+            renderMain(d, mx, my, accent);
+            if (previewW > 0) renderPreviewPanel(d, mx, my, previewX, wy + headerH + 1, previewW, wy + wh - 1 - (wy + headerH + 1), accent, false);
+        }
+        renderPopups(d, mx, my, accent);
+        renderToast(d, now);
+    }
+
+    private void renderHeader(Draw d, int mx, int my, int accent) {
+        d.fill(wx + 1, wy + 1, wx + ww - 1, wy + headerH, HEADER_BG);
+        d.fill(wx + 1, wy + headerH, wx + ww - 1, wy + headerH + 1, BORDER);
+        int ty = wy + (headerH - 8) / 2;
+        // accent chip + wordmark + version
+        d.fill(wx + 10, wy + 10, wx + 18, wy + 18, accent);
+        d.text("KALEIDO", wx + 22, ty, TEXT);
+        d.text(KaleidoClient.VERSION, wx + 22 + d.textWidth("KALEIDO") + 6, ty + 1, TEXT_MUTE);
+
+        // close button
+        boolean closeHover = inside(mx, my, closeX, wy + 4, 20, 20);
+        float ch = anim(11, closeHover);
+        d.fill(closeX, wy + 4, closeX + 20, wy + 24, mix(HEADER_BG, HOVER_BG, ch));
+        d.frame(closeX, wy + 4, 20, 20, mix(BORDER, BORDER_HI, ch));
+        Icons.draw(d, "close", closeX + 6, wy + 10, 1, mix(TEXT_DIM, TEXT, ch));
+
+        // presets button
+        boolean presetsHover = inside(mx, my, presetsX, wy + 4, presetsW, 20) || presetOpen;
+        float ph = anim(12, presetsHover);
+        d.fill(presetsX, wy + 4, presetsX + presetsW, wy + 24, mix(HEADER_BG, HOVER_BG, ph));
+        d.frame(presetsX, wy + 4, presetsW, 20, mix(BORDER, accent, Math.max(ph, presetOpen ? 1f : 0f)));
+        d.text("Presets", presetsX + 7, ty + 1, mix(TEXT_DIM, TEXT, ph));
+
+        // search box
+        boolean focusAnim = searchFocused;
+        d.fill(searchX, searchY, searchX + searchW, searchY + 20, INPUT_BG);
+        d.frame(searchX, searchY, searchW, 20, focusAnim ? accent : mix(BORDER, BORDER_HI, anim(13, inside(mx, my, searchX, searchY, searchW, 20))));
+        Icons.draw(d, "search", searchX + 5, searchY + 6, 1, focusAnim ? TEXT_DIM : TEXT_MUTE);
+        String shown = search.isEmpty() ? "Search" : d.fit(search, searchW - 26);
+        d.text(shown, searchX + 17, searchY + 6, search.isEmpty() ? TEXT_MUTE : TEXT);
+        if (searchFocused && ((System.currentTimeMillis() / 500L) % 2 == 0)) {
+            int cx = searchX + 17 + d.textWidth(search);
+            d.fill(cx, searchY + 4, cx + 1, searchY + 16, accent);
+        }
+
+        if (narrow) {
+            boolean hov = inside(mx, my, previewToggleX, wy + 4, 20, 20);
+            float hv = anim(14, hov || narrowPreview);
+            d.fill(previewToggleX, wy + 4, previewToggleX + 20, wy + 24, narrowPreview ? CARD_ON : mix(HEADER_BG, HOVER_BG, hv));
+            d.frame(previewToggleX, wy + 4, 20, 20, narrowPreview ? accent : mix(BORDER, BORDER_HI, hv));
+            Icons.draw(d, "sky", previewToggleX + 4, wy + 10, 1, narrowPreview ? accent : mix(TEXT_DIM, TEXT, hv));
+        }
+    }
+
+    private void renderSidebar(Draw d, int mx, int my, int accent, float frameDt) {
+        int x0 = wx + 1, x1 = wx + sidebarW;
+        int top = wy + headerH + 1, bottom = wy + wh - 1;
+        d.fill(x0, top, x1, bottom, SIDEBAR_BG);
+        d.fill(x1 - 1, top, x1, bottom, BORDER);
+        List<Schema.Category> cats = Schema.categories();
+        int y0 = top + 6;
+        float targetY = y0 + cat * 24;
+        if (tabY < 0) tabY = targetY;
+        float k = Math.min(1f, frameDt / ANIM_SECONDS);
+        tabY += (targetY - tabY) * k;
+        // sliding active block
+        d.fill(x0, Math.round(tabY), x1 - 1, Math.round(tabY) + 22, HOVER_BG);
+        d.fill(x0, Math.round(tabY), x0 + 2, Math.round(tabY) + 22, accent);
+        for (int i = 0; i < cats.size(); i++) {
+            int iy = y0 + i * 24;
+            boolean active = i == cat;
+            float hov = anim(100 + i, inside(mx, my, x0, iy, sidebarW - 1, 22) && !active);
+            if (!active && hov > 0.01f) {
+                d.fill(x0, iy, x1 - 1, iy + 22, mix(SIDEBAR_BG, HOVER_BG, hov));
+            }
+            int col = active ? TEXT : mix(TEXT_DIM, TEXT, hov);
+            Icons.draw(d, CAT_ICONS[Math.min(i, CAT_ICONS.length - 1)], x0 + 8, iy + 5, 1, active ? accent : col);
+            d.text(cats.get(i).name, x0 + 26, iy + 7, col);
+        }
+    }
+
+    private void renderMain(Draw d, int mx, int my, int accent) {
+        int px = mainX + 10;
+        int pw = mainW - 20;
+        int top = wy + headerH + 1;
+
+        // ---- mod cards grid
+        List<Schema.Mod> visible = visibleMods();
+        if (visible.isEmpty()) {
+            d.text("No mods match", px, cardsY + 8, TEXT_DIM);
+        }
+        d.scissor(px, cardsY, px + pw, cardsY + Math.max(1, cardsH));
+        for (Card c : cards) {
+            if (c.y + c.h < cardsY - 1 || c.y > cardsY + cardsH) continue;
+            boolean on = c.mod.isEnabled();
+            boolean sel = c.mod.id.equals(selected().id);
+            boolean hov = inside(mx, my, c.x, c.y, c.w, c.h);
+            float h = anim(200 + c.mod.id.hashCode() % 1000, hov);
+            float kon = anim(300 + c.mod.id.hashCode() % 1000, on);
+            int bg = mix(sel ? CARD_ON : CARD_BG, HOVER_BG, h);
+            d.fill(c.x, c.y, c.x + c.w, c.y + c.h, bg);
+            d.frame(c.x, c.y, c.w, c.h, sel ? accent : mix(BORDER, BORDER_HI, h));
+            int icol = mix(TEXT_MUTE, accent, Math.max(kon, sel ? 0.4f : 0f));
+            Icons.draw(d, c.mod.icon, c.x + 6, c.y + 6, 1, icol);
+            String name = d.fit(c.mod.name, c.w - 12);
+            d.text(name, c.x + 6, c.y + 22, mix(TEXT_DIM, TEXT, kon));
+            drawSwitch(d, c.x + c.w - 6 - 22, c.y + 6, 22, 10, kon, accent, CARD_BG);
+        }
+        d.unscissor();
+        // grid scroll indicator
+        if (cardFullH > cardsH) {
+            drawScrollbar(d, px + pw - 2, cardsY, cardsH, cardFullH, cardsH, (float) gridScroll, accent, false);
+        }
+
+        // ---- settings panel header
+        Schema.Mod mod = selected();
+        Icons.draw(d, mod.icon, px, settingsY + 2, 1, accent);
+        d.text(d.fit(mod.name, pw - 56), px + 18, settingsY + 4, TEXT);
+        int rw = 8 + d.textWidth("Reset") + 8;
+        int rx = px + pw - rw;
+        boolean rHov = inside(mx, my, rx, settingsY, rw, 13);
+        float rh = anim(41, rHov);
+        d.fill(rx, settingsY, rx + rw, settingsY + 13, mix(WINDOW_BG, HOVER_BG, rh));
+        d.frame(rx, settingsY, rw, 13, mix(BORDER, BORDER_HI, rh));
+        d.text("Reset", rx + 8, settingsY + 3, mix(TEXT_DIM, TEXT, rh));
+
+        // ---- settings rows
+        if (listH < 8) return;
+        d.scissor(px, listY, px + pw, listY + listH);
+        int rowIndex = 0;
+        for (Row r : rows) {
+            Schema.Setting s = r.setting;
+            if (r.y + r.h < listY || r.y > listY + listH) {
+                rowIndex++;
+                continue;
+            }
+            boolean hov = inside(mx, my, r.x, r.y, r.w, r.h - 1) && my >= listY && my < listY + listH;
+            float hv = anim(1000 + (s.id.hashCode() % 5000), hov);
+            if (hv > 0.01f) d.fill(r.x, r.y, r.x + r.w, r.y + r.h - 1, mix(WINDOW_BG, ROW_BG, hv));
+            int ctrlW = controlWidth(d, s);
+            String label = d.fit(s.label, r.w - ctrlW - 12);
+            d.text(label, r.x + 4, r.y + 6, mix(TEXT_DIM, TEXT, Math.max(hv, 0.55f)));
+            renderControl(d, s, r.x + 4, r.y, r.w - 8, r.h, mx, my, accent, rowIndex);
+            rowIndex++;
+        }
+        d.unscissor();
+        int full = rows.size() * 20;
+        if (full > listH) {
+            drawScrollbar(d, px + pw - 2, listY, listH, full, listH, (float) settingsScroll, accent, false);
+        }
+    }
+
+    private void drawSwitch(Draw d, int x, int y, int w, int h, float k, int accent, int under) {
+        int bg = mix(TRACK, accent, k);
+        d.fill(x, y, x + w, y + h, bg);
+        d.frame(x, y, w, h, mix(BORDER_HI, accent, k));
+        int kx = x + 1 + Math.round(k * (w - 2 - 8));
+        d.fill(kx, y + 2, kx + 8, y + h - 2, mix(TEXT_DIM, 0xFF0B0D11, k));
+    }
+
+    private void drawScrollbar(Draw d, int x, int y, int viewH, int contentH, int realView, float scroll, int accent, boolean right) {
+        if (contentH <= viewH || viewH <= 4) return;
+        d.fill(x, y, x + 2, y + viewH, WINDOW_BG);
+        int thumbH = Math.max(10, Math.round(viewH * (viewH / (float) contentH)));
+        float t = scroll / Math.max(1f, contentH - realView);
+        int ty = y + Math.round((viewH - thumbH) * Mth.clamp(t, 0f, 1f));
+        d.fill(x, ty, x + 2, ty + thumbH, mix(TRACK, accent, 0.75f));
+    }
+
+    private int controlWidth(Draw d, Schema.Setting s) {
+        return switch (s.type) {
+            case TOGGLE -> 22;
+            case SLIDER -> 8 + 56 + 4 + 34;
+            case COLOR -> 16;
+            case CHOICE -> 78;
+            case ACTION -> 36;
+        };
+    }
+
+    private String formatValue(Schema.Setting s) {
+        Object v = s.value();
+        if (!(v instanceof Float f)) return String.valueOf(v);
+        String suf = s.suffix;
+        if (suf.equals("%")) return Math.round(f * 100f) + "%";
+        if (suf.equals("x")) return String.format(Locale.ROOT, "%.2f", f) + "x";
+        if (suf.equals("\u00b0")) return Math.round(f) + "\u00b0";
+        if (suf.equals("px")) return Math.round(f) + "px";
+        if (suf.equals(" blocks")) return Math.round(f) + "b";
+        if (s.step >= 1f) return String.valueOf(Math.round(f));
+        return String.format(Locale.ROOT, "%.2f", f);
+    }
+
+    private float quantize(Schema.Setting s, float raw) {
+        float step = s.step <= 0f ? 0.01f : s.step;
+        float q = Math.round((raw - s.min) / step) * step + s.min;
+        return Mth.clamp(q, s.min, s.max);
+    }
+
+    private void renderControl(Draw d, Schema.Setting s, int rx, int ry, int rw, int rh, int mx, int my, int accent, int rowIndex) {
+        int right = rx + rw;
+        switch (s.type) {
+            case TOGGLE -> {
+                boolean on = Boolean.TRUE.equals(s.value());
+                float k = anim(5000 + (s.id.hashCode() % 5000), on);
+                drawSwitch(d, right - 22, ry + 5, 22, 10, k, accent, WINDOW_BG);
+            }
+            case SLIDER -> {
+                float f = ((Number) s.value()).floatValue();
+                String val = formatValue(s);
+                int vw = d.textWidth(val);
+                d.text(val, right - vw, ry + 6, TEXT);
+                int tw = 56;
+                int tx = right - vw - 6 - tw;
+                int ty = ry + 9;
+                float t = Mth.clamp((f - s.min) / (s.max - s.min), 0f, 1f);
+                d.fill(tx, ty, tx + tw, ty + 2, TRACK);
+                d.fill(tx, ty, tx + Math.round(tw * t), ty + 2, accent);
+                int kx = tx + Math.round((tw - 3) * t);
+                d.fill(kx, ry + 5, kx + 3, ry + 15, TEXT);
+            }
+            case COLOR -> {
+                int col = (Integer) s.value() | 0xFF000000;
+                int cxp = right - 16;
+                boolean hov = inside(mx, my, cxp, ry + 5, 16, 10);
+                d.fill(cxp, ry + 5, cxp + 16, ry + 15, col);
+                d.frame(cxp, ry + 5, 16, 10, hov ? accent : BORDER_HI);
+            }
+            case CHOICE -> {
+                int cx = right - 78;
+                int idx = Math.round(((Number) s.value()).floatValue());
+                int n = s.optionLabels.length;
+                boolean leftHov = inside(mx, my, cx, ry + 4, 12, 12);
+                boolean rightHov = inside(mx, my, cx + 66, ry + 4, 12, 12);
+                float lh = anim(6000 + (s.id.hashCode() % 4000), leftHov);
+                float rh2 = anim(6500 + (s.id.hashCode() % 4000), rightHov);
+                d.fill(cx, ry + 4, cx + 12, ry + 16, mix(WINDOW_BG, HOVER_BG, lh));
+                Icons.draw(d, "left", cx + 2, ry + 6, 1, mix(TEXT_DIM, TEXT, lh));
+                d.fill(cx + 66, ry + 4, cx + 78, ry + 16, mix(WINDOW_BG, HOVER_BG, rh2));
+                Icons.draw(d, "right", cx + 68, ry + 6, 1, mix(TEXT_DIM, TEXT, rh2));
+                String lbl = s.optionLabels[Mth.clamp(idx, 0, n - 1)];
+                d.textCentered(d.fit(lbl, 52), cx + 39, ry + 6, TEXT);
+            }
+            case ACTION -> {
+                int bw = 36;
+                int bx = right - bw;
+                boolean hov = inside(mx, my, bx, ry + 2, bw, 16);
+                float hv = anim(7000 + (s.id.hashCode() % 3000), hov);
+                d.fill(bx, ry + 2, bx + bw, ry + 18, mix(CARD_BG, HOVER_BG, hv));
+                d.frame(bx, ry + 2, bw, 16, mix(BORDER, accent, hv));
+                d.textCentered("Run", bx + bw / 2, ry + 6, mix(TEXT_DIM, TEXT, hv));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ preview panel
+
+    private void renderPreviewPanel(Draw d, int mx, int my, int x, int top, int w, int h, int accent, boolean narrowMode) {
+        if (!narrowMode) {
+            d.fill(x, top, x + w - 1, top + h, SIDEBAR_BG);
+            d.fill(x, top, x + 1, top + h, BORDER);
+        }
+        int pad = 8;
+        int cx = x + (narrowMode ? 10 : pad);
+        int cw = w - (narrowMode ? 20 : pad * 2);
+        d.text("LIVE PREVIEW", cx, top + 8, TEXT_MUTE);
+        String modName = d.fit(selected().name, cw);
+        d.textRight(modName, cx + cw, top + 8, TEXT_DIM);
+        cvX = cx;
+        cvY = top + 20;
+        cvW = cw;
+        cvH = Math.round(cw * 9f / 16f);
+        if (narrowMode) cvH = Math.min(cvH, Math.max(60, h - 96));
+        preview.render(d, selected().id, cvX, cvY, cvW, cvH);
+        d.frame(cvX, cvY, cvW, cvH, BORDER);
+
+        int by = cvY + cvH + 6;
+        int gap = 4;
+        int wItem = Math.round((cw - gap * 2) * 0.44f);
+        int wNight = Math.round((cw - gap * 2) * 0.24f);
+        int wCmp = cw - gap * 2 - wItem - wNight;
+        pItemX = cx; pItemW = wItem;
+        pNightX = cx + wItem + gap; pNightW = wNight;
+        pCmpX = pNightX + wNight + gap; pCmpW = wCmp;
+        previewButton(d, pItemX, by, pItemW, 16, Preview.ITEM_NAMES[preview.item], inside(mx, my, pItemX, by, pItemW, 16), false, accent);
+        previewButton(d, pNightX, by, pNightW, 16, preview.night ? "Night" : "Day", inside(mx, my, pNightX, by, pNightW, 16), preview.night, accent);
+        previewButton(d, pCmpX, by, pCmpW, 16, "Compare", inside(mx, my, pCmpX, by, pCmpW, 16), preview.compare, accent);
+
+        int ry = by + 20;
+        pResetX = cx;
+        pResetY = ry;
+        previewButton(d, pResetX, ry, 46, 14, "Reset", inside(mx, my, pResetX, ry, 46, 14), false, accent);
+        String sid = selected().id;
+        boolean rotatable = !("hud".equals(sid) || "chat".equals(sid) || "overlay".equals(sid) || "nameTags".equals(sid));
+        if (rotatable) {
+            d.text(d.fit("Drag: rotate   Scroll: zoom", cw - 54), cx + 52, ry + 3, TEXT_MUTE);
+        }
+
+        int ny = ry + 20;
+        if (State.irisShaders) {
+            d.text(d.fit("Iris shaders: sky paused", cw), cx, ny, TEXT_DIM);
+            ny += 11;
+        }
+        if ("hud".equals(selected().id) && !HudData.inWorld()) {
+            d.text(d.fit("Sample values (not in a world)", cw), cx, ny, TEXT_MUTE);
+            ny += 11;
+        }
+        if (!"hud".equals(selected().id) && selected().settings.isEmpty()) {
+            // nothing extra to show for toggle-only mods
+        }
+    }
+
+    private void previewButton(Draw d, int x, int y, int w, int h, String label, boolean hover, boolean active, int accent) {
+        float hv = anim(8000 + x * 31 + y * 7, hover);
+        int bg = mix(CARD_BG, HOVER_BG, hv);
+        if (active) bg = CARD_ON;
+        d.fill(x, y, x + w, y + h, bg);
+        d.frame(x, y, w, h, active ? accent : mix(BORDER, BORDER_HI, hv));
+        d.textCentered(d.fit(label, w - 6), x + w / 2, y + (h - 8) / 2, active ? accent : mix(TEXT_DIM, TEXT, hv));
+    }
+
+    // ------------------------------------------------------------------ popups
+
+    private void renderPopups(Draw d, int mx, int my, int accent) {
+        if (colorOpen != null) {
+            int pw = 5 * 14 + 6;
+            int ph = 4 * 14 + 6;
+            d.fill(colorPopX, colorPopY, colorPopX + pw, colorPopY + ph, HEADER_BG);
+            d.frame(colorPopX, colorPopY, pw, ph, BORDER_HI);
+            int cur = (Integer) colorOpen.value() | 0xFF000000;
+            for (int i = 0; i < PALETTE.length; i++) {
+                int scx = colorPopX + 5 + (i % 5) * 14;
+                int scy = colorPopY + 5 + (i / 5) * 14;
+                d.fill(scx, scy, scx + 12, scy + 12, PALETTE[i]);
+                d.frame(scx, scy, 12, 12, (PALETTE[i] | 0xFF000000) == cur ? accent : BORDER_HI);
+            }
+            return;
+        }
+        if (presetOpen) {
+            List<String> names = Config.presetNames();
+            presetPopW = 176;
+            presetPopH = 8 + names.size() * 16 + 6 + 18 + 8;
+            presetPopX = Math.max(wx + 4, presetsX + presetsW - presetPopW);
+            presetPopY = wy + headerH + 4;
+            d.fill(presetPopX, presetPopY, presetPopX + presetPopW, presetPopY + presetPopH, HEADER_BG);
+            d.frame(presetPopX, presetPopY, presetPopW, presetPopH, BORDER_HI);
+            int y = presetPopY + 6;
+            presetHover = -1;
+            for (int i = 0; i < names.size(); i++) {
+                int rx = presetPopX + 4, rw = presetPopW - 8;
+                boolean hov = inside(mx, my, rx, y, rw, 15);
+                if (hov) presetHover = i;
+                if (hov) d.fill(rx, y, rx + rw, y + 15, HOVER_BG);
+                boolean isCur = names.get(i).equals(Config.get().currentPreset);
+                d.text(d.fit(names.get(i), rw - 20), rx + 4, y + 4, isCur ? accent : TEXT);
+                boolean delHov = inside(mx, my, rx + rw - 14, y + 3, 10, 10);
+                Icons.draw(d, "trash", rx + rw - 13, y + 4, 1, delHov ? TEXT : TEXT_MUTE);
+                y += 16;
+            }
+            y += 4;
+            int inX = presetPopX + 6, inW = presetPopW - 12 - 38;
+            d.fill(inX, y, inX + inW, y + 16, INPUT_BG);
+            d.frame(inX, y, inW, 16, presetNameFocused ? accent : BORDER);
+            String txt = presetInput.isEmpty() ? "Preset name" : d.fit(presetInput, inW - 8);
+            d.text(txt, inX + 4, y + 4, presetInput.isEmpty() ? TEXT_MUTE : TEXT);
+            int svX = inX + inW + 4, svW = 34;
+            boolean svHov = inside(mx, my, svX, y, svW, 16);
+            float svh = anim(77, svHov);
+            d.fill(svX, y, svX + svW, y + 16, mix(CARD_BG, HOVER_BG, svh));
+            d.frame(svX, y, svW, 16, mix(BORDER, accent, svh));
+            d.textCentered("Save", svX + svW / 2, y + 4, mix(TEXT_DIM, TEXT, svh));
+        }
+    }
+
+    private void renderToast(Draw d, long now) {
+        if (toast.isEmpty() || now > toastUntil) return;
+        int tw = d.textWidth(toast);
+        int w = tw + 16;
+        int x = wx + (ww - w) / 2;
+        int y = wy + wh - 22;
+        d.fill(x, y, x + w, y + 16, 0xF0161A21);
+        d.frame(x, y, w, 16, BORDER_HI);
+        d.text(toast, x + 8, y + 4, TEXT);
+    }
+
+    // ------------------------------------------------------------------ input
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x(), my = event.y();
+        int button = event.button();
+        if (colorOpen != null) {
+            if (handleColorClick(mx, my)) return true;
+            colorOpen = null;
+            return true;
+        }
+        if (presetOpen) {
+            if (handlePresetClick(mx, my, button)) return true;
+            presetOpen = false;
+            presetNameFocused = false;
+            return true;
+        }
+        // header
+        if (inside(mx, my, closeX, wy + 4, 20, 20)) {
+            onClose();
+            return true;
+        }
+        if (inside(mx, my, presetsX, wy + 4, presetsW, 20)) {
+            presetOpen = true;
+            presetInput = "";
+            presetNameFocused = false;
+            searchFocused = false;
+            return true;
+        }
+        if (narrow && inside(mx, my, previewToggleX, wy + 4, 20, 20)) {
+            narrowPreview = !narrowPreview;
+            return true;
+        }
+        if (inside(mx, my, searchX, searchY, searchW, 20)) {
+            searchFocused = true;
+            dragSlider = null;
+            return true;
+        }
+        searchFocused = false;
+
+        // preview controls
+        if (previewVisible()) {
+            if (inside(mx, my, cvX, cvY, cvW, cvH)) {
+                dragPreview = button == 0 ? 0 : -1;
+                dragPrevX = mx;
+                return true;
+            }
+            if (inside(mx, my, pItemX, cvY + cvH + 6, pItemW, 16)) {
+                preview.cycleItem(button == 1 ? -1 : 1);
+                return true;
+            }
+            if (inside(mx, my, pNightX, cvY + cvH + 6, pNightW, 16)) {
+                preview.night = !preview.night;
+                return true;
+            }
+            if (inside(mx, my, pCmpX, cvY + cvH + 6, pCmpW, 16)) {
+                preview.compare = !preview.compare;
+                return true;
+            }
+            if (inside(mx, my, pResetX, pResetY, 46, 14)) {
+                preview.resetView();
+                return true;
+            }
+        }
+        if (narrow && narrowPreview) return true;
+
+        // sidebar
+        int x0 = wx + 1, y0 = wy + headerH + 7;
+        for (int i = 0; i < Schema.categories().size(); i++) {
+            if (inside(mx, my, x0, y0 + i * 24, sidebarW - 1, 22)) {
+                if (cat != i) {
+                    cat = i;
+                    gridTarget = 0;
+                    gridScroll = 0;
+                    settingsTarget = 0;
+                    settingsScroll = 0;
+                }
+                return true;
+            }
+        }
+
+        // cards
+        if (inside(mx, my, mainX + 10, cardsY, mainW - 20, cardsH)) {
+            for (Card c : cards) {
+                if (!inside(mx, my, c.x, c.y, c.w, c.h)) continue;
+                if (my >= cardsY && my <= cardsY + cardsH) {
+                    boolean onToggle = mx >= c.x + c.w - 32 && my <= c.y + 18;
+                    if (onToggle) {
+                        boolean now = c.mod.toggle();
+                        Config.save();
+                        toast(c.mod.name + (now ? " on" : " off"));
+                        return true;
+                    }
+                    if (button == 0) {
+                        selectedMod = c.mod.id;
+                        settingsTarget = 0;
+                        settingsScroll = 0;
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // settings reset
+        Schema.Mod mod = selected();
+        int px = mainX + 10, pw = mainW - 20;
+        int rw = 8 + font.width("Reset") + 8;
+        if (inside(mx, my, px + pw - rw, settingsY, rw, 13)) {
+            mod.resetAll.run();
+            Config.save();
+            toast(mod.name + " reset");
+            return true;
+        }
+
+        // settings rows
+        if (inside(mx, my, px, listY, pw, listH)) {
+            for (Row r : rows) {
+                if (!inside(mx, my, r.x, r.y, r.w, r.h - 1)) continue;
+                Schema.Setting s = r.setting;
+                int right = r.x + r.w - 4;
+                switch (s.type) {
+                    case TOGGLE:
+                        s.set(!Boolean.TRUE.equals(s.value()));
+                        Config.save();
+                        return true;
+                    case SLIDER: {
+                        int tw = 56;
+                        String val = formatValue(s);
+                        int tx = right - font.width(val) - 6 - tw;
+                        if (button == 0 && mx >= tx - 3) {
+                            dragSlider = s;
+                            dragSliderX = tx;
+                            dragSliderW = tw;
+                            applySlider(s, mx, tx, tw);
+                        }
+                        return true;
+                    }
+                    case COLOR: {
+                        colorOpen = s;
+                        colorPopX = Math.min(mx < 0 ? 0 : right - 76, wx + ww - 82);
+                        colorPopX = Math.max(wx + 4, right - 76);
+                        colorPopY = Math.min(r.y, wy + wh - 70);
+                        return true;
+                    }
+                    case CHOICE: {
+                        int cx = right - 78;
+                        int idx = Math.round(((Number) s.value()).floatValue());
+                        int n = s.optionLabels.length;
+                        if (inside(mx, my, cx, r.y + 4, 12, 12)) {
+                            s.set((float) ((idx - 1 + n) % n));
+                            Config.save();
+                        } else if (inside(mx, my, cx + 66, r.y + 4, 12, 12)) {
+                            s.set((float) ((idx + 1) % n));
+                            Config.save();
+                        }
+                        return true;
+                    }
+                    case ACTION: {
+                        s.run();
+                        if (Screenshots.lastMessage != null) {
+                            toast(Screenshots.lastMessage);
+                            Screenshots.lastMessage = null;
+                        }
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private boolean previewVisible() {
+        return previewW > 0 || narrowPreview;
+    }
+
+    private void applySlider(Schema.Setting s, double mx, int tx, int tw) {
+        float t = Mth.clamp((float) ((mx - tx) / tw), 0f, 1f);
+        s.set(quantize(s, s.min + t * (s.max - s.min)));
+    }
+
+    private boolean handleColorClick(double mx, double my) {
+        int pw = 5 * 14 + 6;
+        int ph = 4 * 14 + 6;
+        if (!inside(mx, my, colorPopX, colorPopY, pw, ph)) return false;
+        int c = (int) ((mx - colorPopX - 5) / 14);
+        int r = (int) ((my - colorPopY - 5) / 14);
+        if (c < 0 || c >= 5 || r < 0 || r >= 4) return true;
+        int i = r * 5 + c;
+        if (i >= 0 && i < PALETTE.length) {
+            colorOpen.set(PALETTE[i]);
+            Config.save();
+            toast("Color set");
+        }
+        return true;
+    }
+
+    private boolean handlePresetClick(double mx, double my, int button) {
+        List<String> names = Config.presetNames();
+        int y = presetPopY + 6;
+        for (int i = 0; i < names.size(); i++) {
+            int rx = presetPopX + 4, rw = presetPopW - 8;
+            if (inside(mx, my, rx, y, rw, 15)) {
+                if (inside(mx, my, rx + rw - 14, y + 3, 10, 10)) {
+                    if (Config.presetNames().size() > 1) {
+                        Config.deletePreset(names.get(i));
+                        toast("Deleted preset");
+                    }
+                    return true;
+                }
+                if (Config.applyPreset(names.get(i))) {
+                    toast("Loaded " + names.get(i));
+                    presetOpen = false;
+                    presetNameFocused = false;
+                }
+                return true;
+            }
+            y += 16;
+        }
+        y += 4;
+        int inX = presetPopX + 6, inW = presetPopW - 12 - 38;
+        if (inside(mx, my, inX, y, inW, 16)) {
+            presetNameFocused = true;
+            searchFocused = false;
+            return true;
+        }
+        int svX = inX + inW + 4, svW = 34;
+        if (inside(mx, my, svX, y, svW, 16)) {
+            String name = presetInput.trim();
+            if (name.isEmpty()) {
+                int n = 1;
+                while (Config.presetNames().contains("Preset " + n)) n++;
+                name = "Preset " + n;
+            }
+            Config.savePreset(name);
+            toast("Saved preset " + name);
+            presetInput = "";
+            presetNameFocused = false;
+            return true;
+        }
+        return false;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        return handleDrag(event.x(), event.y(), event.button());
+        if (dragSlider != null) {
+            applySlider(dragSlider, event.x(), dragSliderX, dragSliderW);
+            return true;
+        }
+        if (dragPreview >= 0) {
+            preview.drag((float) (event.x() - dragPrevX));
+            dragPrevX = event.x();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragSlider != null) {
+            dragSlider = null;
+            Config.save();
+            return true;
+        }
+        if (dragPreview >= 0) {
+            dragPreview = -1;
+            return true;
+        }
+        return super.mouseReleased(event);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
-        if (my >= contentTop && my <= contentBottom && mx >= contentX && mx <= previewX - 6) {
-            scrollTarget -= (float) scrollY * 28f;
-            clampScroll();
+        if (previewVisible() && inside(mx, my, cvX, cvY, cvW, cvH)) {
+            preview.scroll(scrollY);
+            return true;
+        }
+        if (inside(mx, my, mainX + 10, cardsY, mainW - 20, cardsH)) {
+            gridTarget -= (float) scrollY * 24f;
+            return true;
+        }
+        if (previewW > 0 && inside(mx, my, mainX + 10, listY, mainW - 20, listH)) {
+            settingsTarget -= (float) scrollY * 24f;
             return true;
         }
         return false;
@@ -115,12 +1011,17 @@ public class KaleidoScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (KeyCompat.isEscape(event)) {
-            if (openColor != null) {
-                openColor = null;
+            if (colorOpen != null) {
+                colorOpen = null;
                 return true;
             }
             if (presetOpen) {
                 presetOpen = false;
+                presetNameFocused = false;
+                return true;
+            }
+            if (searchFocused) {
+                searchFocused = false;
                 return true;
             }
             onClose();
@@ -130,13 +1031,22 @@ public class KaleidoScreen extends Screen {
             if (KeyCompat.isBackspace(event)) {
                 if (!search.isEmpty()) {
                     search = search.substring(0, search.length() - 1);
-                    scrollTarget = 0;
-                    scroll = 0;
+                    gridTarget = 0;
                 }
                 return true;
             }
             if (KeyCompat.isEnter(event)) {
                 searchFocused = false;
+                return true;
+            }
+        }
+        if (presetOpen && presetNameFocused) {
+            if (KeyCompat.isBackspace(event)) {
+                if (!presetInput.isEmpty()) presetInput = presetInput.substring(0, presetInput.length() - 1);
+                return true;
+            }
+            if (KeyCompat.isEnter(event)) {
+                presetNameFocused = false;
                 return true;
             }
         }
@@ -146,918 +1056,16 @@ public class KaleidoScreen extends Screen {
     @Override
     public boolean charTyped(CharacterEvent event) {
         int cp = event.codepoint();
-        if (searchFocused && cp >= 32 && cp < 127 && search.length() < 28) {
+        if (cp < 32 || cp >= 127) return super.charTyped(event);
+        if (searchFocused && search.length() < 28) {
             search += (char) cp;
-            scrollTarget = 0;
-            scroll = 0;
+            gridTarget = 0;
+            return true;
+        }
+        if (presetOpen && presetNameFocused && presetInput.length() < 24) {
+            presetInput += (char) cp;
             return true;
         }
         return super.charTyped(event);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    protected void init() {
-        openedAt = System.currentTimeMillis();
-        lastFrame = openedAt;
-        openAnim = 0f;
-        highlightY = -1f;
-    }
-
-    private void toast(String text) {
-        toast = text;
-        toastUntil = System.currentTimeMillis() + 1800;
-    }
-
-    // ------------------------------------------------------------------ layout
-
-    private void layout() {
-        pw = Math.min(width - 24, 660);
-        ph = Math.min(height - 24, 410);
-        px = (width - pw) / 2;
-        float e = 1f - (1f - openAnim) * (1f - openAnim) * (1f - openAnim);
-        py = (height - ph) / 2 + Math.round((1f - e) * 16f);
-        sidebarW = 132;
-        previewW = 172;
-        contentX = px + sidebarW + 14;
-        previewX = px + pw - previewW - 10;
-        contentW = previewX - contentX - 12;
-        contentTop = py + 42;
-        contentBottom = py + ph - 40;
-    }
-
-    private List<Schema.Category> categories() {
-        return Schema.categories();
-    }
-
-    private boolean matchesSearch(Schema.Setting s, String q) {
-        if (q.isEmpty()) return true;
-        return s.label.toLowerCase(Locale.ROOT).contains(q) || s.id.toLowerCase(Locale.ROOT).contains(q);
-    }
-
-    private void buildRows() {
-        rows.clear();
-        String q = search.trim().toLowerCase(Locale.ROOT);
-        int y = contentTop - Math.round(scroll);
-        if (q.isEmpty()) {
-            Schema.Category cat = categories().get(category);
-            for (Schema.Setting s : cat.settings) {
-                Row r = new Row();
-                r.setting = s;
-                r.x = contentX;
-                r.y = y;
-                r.w = contentW;
-                r.h = 34;
-                rows.add(r);
-                y += 38;
-            }
-        } else {
-            for (Schema.Category cat : categories()) {
-                boolean headerAdded = false;
-                for (Schema.Setting s : cat.settings) {
-                    if (!matchesSearch(s, q)) continue;
-                    if (!headerAdded) {
-                        Row h = new Row();
-                        h.header = cat.name;
-                        h.x = contentX;
-                        h.y = y;
-                        h.w = contentW;
-                        h.h = 20;
-                        rows.add(h);
-                        y += 20;
-                        headerAdded = true;
-                    }
-                    Row r = new Row();
-                    r.setting = s;
-                    r.x = contentX;
-                    r.y = y;
-                    r.w = contentW;
-                    r.h = 34;
-                    rows.add(r);
-                    y += 38;
-                }
-                if (headerAdded) y += 6;
-            }
-        }
-    }
-
-    private float maxScroll() {
-        int contentHeight = 0;
-        String q = search.trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) {
-            contentHeight = categories().get(category).settings.size() * 38;
-        } else {
-            for (Schema.Category cat : categories()) {
-                int n = 0;
-                for (Schema.Setting s : cat.settings) if (matchesSearch(s, q)) n++;
-                if (n > 0) contentHeight += 20 + n * 38 + 6;
-            }
-        }
-        int view = contentBottom - contentTop;
-        return Math.max(0, contentHeight - view + 8);
-    }
-
-    private void clampScroll() {
-        scrollTarget = Mth.clamp(scrollTarget, 0f, maxScroll());
-    }
-
-    // ------------------------------------------------------------------ events
-
-    private boolean handleClick(double mx, double my, int button) {
-        if (openAnim < 0.5f) return true;
-        // close popups on outside click
-        if (openColor != null) {
-            if (handleColorPopupClick(mx, my, button)) return true;
-            openColor = null;
-            return true;
-        }
-        if (presetOpen) {
-            if (handlePresetClick(mx, my, button)) return true;
-            presetOpen = false;
-            return true;
-        }
-
-        // search box focus
-        searchFocused = mx >= contentX && mx <= contentX + contentW && my >= py + 10 && my <= py + 32;
-
-        // sidebar
-        if (mx >= px && mx < px + sidebarW) {
-            int n = categories().size();
-            int sy = py + 60;
-            for (int i = 0; i < n; i++) {
-                int iy = sy + i * 32;
-                if (my >= iy && my < iy + 30) {
-                    if (category != i) {
-                        category = i;
-                        scroll = 0;
-                        scrollTarget = 0;
-                    }
-                    searchFocused = false;
-                    return true;
-                }
-            }
-        }
-
-        // footer buttons
-        int fy = py + ph - 32;
-        if (my >= fy && my < fy + 22) {
-            int bx = contentX;
-            int resetTabW = 20 + font.width("Reset tab");
-            if (mx >= bx && mx < bx + resetTabW) {
-                categories().get(category).resetAll.run();
-                Config.save();
-                toast("Tab reset to defaults");
-                return true;
-            }
-            bx += resetTabW + 6;
-            int resetAllW = 20 + font.width("Reset all");
-            if (mx >= bx && mx < bx + resetAllW) {
-                Config.replace(Config.defaults());
-                toast("All settings reset");
-                return true;
-            }
-            bx += resetAllW + 6;
-            int presetW = 20 + font.width("Presets");
-            if (mx >= bx && mx < bx + presetW) {
-                presetOpen = true;
-                scrollPage = 0;
-                return true;
-            }
-            bx += presetW + 6;
-            if (categories().get(category).hasHudEditor) {
-                String lbl = "Edit HUD layout";
-                int w = 20 + font.width(lbl);
-                if (mx >= bx && mx < bx + w) {
-                    if (minecraft != null) GameCompat.openScreen(minecraft, new HudEditorScreen(this));
-                    return true;
-                }
-            }
-            // accent dots (right aligned)
-            int total = ACCENTS.length * 18;
-            int ax = px + pw - 14 - total;
-            for (int i = 0; i < ACCENTS.length; i++) {
-                if (mx >= ax + i * 18 && mx < ax + i * 18 + 16) {
-                    Config.get().accent = ACCENTS[i];
-                    Config.save();
-                    State.recompute();
-                    toast("Accent color updated");
-                    return true;
-                }
-            }
-        }
-
-        // rows
-        if (mx >= contentX && mx <= previewX - 6 && my >= contentTop && my <= contentBottom) {
-            for (int i = 0; i < rows.size(); i++) {
-                Row r = rows.get(i);
-                if (r.setting == null) continue;
-                if (mx < r.x || mx > r.x + r.w || my < r.y || my > r.y + r.h) continue;
-                Schema.Setting s = r.setting;
-                if (button == 1) {
-                    s.reset();
-                    Config.save();
-                    toast(s.label + " reset");
-                    return true;
-                }
-                switch (s.type) {
-                    case TOGGLE -> {
-                        s.set(!(Boolean) s.value());
-                        Config.save();
-                    }
-                    case SLIDER -> {
-                        draggingSlider = s;
-                        applySlider(s, r, mx);
-                    }
-                    case COLOR -> {
-                        openColor = s;
-                        popupX = Mth.clamp(r.x + r.w - 208, px + 6, px + pw - 208);
-                        popupY = Mth.clamp(r.y + 20, py + 6, py + ph - 176);
-                        // keep popup above preview and sidebar
-                        if (popupX + 204 > previewX) popupX = Math.max(px + sidebarW + 6, previewX - 206);
-                    }
-                    case CHOICE -> {
-                        float v = (Float) s.value();
-                        int idx = Math.round(v);
-                        int max = s.options.length - 1;
-                        if (mx < r.x + r.w - 110) idx = idx - 1;
-                        else if (mx > r.x + r.w - 22) idx = idx + 1;
-                        else idx = idx + 1;
-                        if (idx < 0) idx = max;
-                        if (idx > max) idx = 0;
-                        s.set((float) idx);
-                        Config.save();
-                    }
-                }
-                return true;
-            }
-        }
-        return true;
-    }
-
-    private void applySlider(Schema.Setting s, Row r, double mx) {
-        float t = (float) ((mx - (r.x + 4)) / (r.w - 8));
-        t = Mth.clamp(t, 0f, 1f);
-        float raw = s.min + t * (s.max - s.min);
-        float v = Math.round(raw / s.step) * s.step;
-        v = Mth.clamp(v, s.min, s.max);
-        s.set(v);
-        Config.save();
-    }
-
-    private boolean handleRelease(double mx, double my, int button) {
-        if (draggingSlider != null) {
-            draggingSlider = null;
-            return true;
-        }
-        return false;
-    }
-
-    private boolean handleDrag(double mx, double my, int button) {
-        if (draggingSlider != null) {
-            for (Row r : rows) {
-                if (r.setting == draggingSlider) {
-                    if (my < contentTop - 20 || my > contentBottom + 20) return true;
-                    applySlider(draggingSlider, r, mx);
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private boolean handleColorPopupClick(double mx, double my, int button) {
-        int w = 204, h = 168;
-        if (mx < popupX || mx > popupX + w || my < popupY || my > popupY + h) return false;
-        int color = (Integer) openColor.value();
-        // palette (8 columns, 3 rows)
-        for (int i = 0; i < 20; i++) {
-            int cx = popupX + 8 + (i % 8) * 23;
-            int cy = popupY + 22 + (i / 8) * 20;
-            if (mx >= cx && mx < cx + 20 && my >= cy && my < cy + 17) {
-                int nc = (color & 0xFF000000) == 0 ? (PALETTE[i] | 0xFF000000) : ((color & 0xFF000000) | (PALETTE[i] & 0x00FFFFFF));
-                if ((color >>> 24) == 0) nc = PALETTE[i];
-                openColor.set(nc);
-                Config.save();
-                return true;
-            }
-        }
-        // RGBA sliders
-        int baseY = popupY + 92;
-        for (int i = 0; i < 4; i++) {
-            int sy = baseY + i * 15;
-            int sx = popupX + 22, sw = 140;
-            if (mx >= sx && mx <= sx + sw && my >= sy - 3 && my < sy + 9) {
-                float t = Mth.clamp((float) ((mx - sx) / sw), 0f, 1f);
-                int ch = Math.round(t * 255f);
-                int shift = 24 - i * 8;
-                color = (color & ~(0xFF << shift)) | (ch << shift);
-                openColor.set(color);
-                Config.save();
-                return true;
-            }
-        }
-        return true;
-    }
-
-    private boolean handlePresetClick(double mx, double my, int button) {
-        List<String> names = Config.presetNames();
-        int w = 232;
-        int h = 42 + names.size() * 20 + 28;
-        int x = px + (pw - w) / 2;
-        int y = py + (ph - h) / 2;
-        if (mx < x || mx > x + w || my < y || my > y + h) return false;
-        for (int i = 0; i < names.size(); i++) {
-            int ry = y + 40 + i * 20;
-            if (my < ry || my >= ry + 18) continue;
-            // delete button
-            if (mx >= x + w - 26 && mx < x + w - 8) {
-                if (names.size() > 1) {
-                    Config.deletePreset(names.get(i));
-                    toast("Preset deleted");
-                }
-                return true;
-            }
-            if (mx >= x + 8 && mx < x + w - 30) {
-                if (Config.applyPreset(names.get(i))) {
-                    presetOpen = false;
-                    toast("Applied preset: " + names.get(i));
-                }
-                return true;
-            }
-        }
-        int by = y + h - 26;
-        if (my >= by && my < by + 18 && mx >= x + 8 && mx < x + w - 8) {
-            String name = "Preset " + (names.size() + 1);
-            int n = names.size() + 1;
-            while (Config.presetNames().contains(name)) name = "Preset " + (++n);
-            Config.savePreset(name);
-            toast("Saved preset: " + name);
-            return true;
-        }
-        return false;
-    }
-
-    // ------------------------------------------------------------------ rendering
-
-    private void renderScreen(Draw d, int mouseX, int mouseY) {
-        long now = System.currentTimeMillis();
-        float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
-        lastFrame = now;
-        openAnim = Math.min(1f, (now - openedAt) / 320f);
-        layout();
-
-        // smooth scrolling and hover states
-        scroll += (scrollTarget - scroll) * Math.min(1f, dt * 16f);
-        if (Math.abs(scrollTarget - scroll) < 0.05f) scroll = scrollTarget;
-        buildRows();
-        for (int i = 0; i < hoverAnim.length; i++) hoverAnim[i] = 0f;
-        for (int i = 0; i < rows.size() && i < hoverAnim.length; i++) {
-            Row r = rows.get(i);
-            boolean hovered = r.setting != null && mouseX >= r.x && mouseX <= r.x + r.w && mouseY >= r.y && mouseY <= r.y + r.h
-                    && mouseY >= contentTop && mouseY <= contentBottom;
-            hoverAnim[i] = hovered ? 1f : 0f;
-        }
-
-        int accent = Config.get().accent;
-        float e = 1f - (1f - openAnim) * (1f - openAnim) * (1f - openAnim);
-
-        // dim the world behind the menu
-        d.fill(0, 0, d.width(), d.height(), Draw.withAlpha(0xFF05060A, 0.55f * e));
-
-        // soft shadow + main panel
-        d.rounded(px - 3, py - 3, pw + 6, ph + 6, 14, Draw.withAlpha(0xFF000000, 0.35f * e));
-        d.rounded(px, py, pw, ph, 11, Draw.withAlpha(0xFF0D1018, 0.94f * e));
-        // sidebar tint
-        d.rounded(px, py, sidebarW, ph, 11, Draw.withAlpha(0xFF111522, 0.96f * e));
-        d.fill(px + sidebarW - 1, py + 10, px + sidebarW, py + ph - 10, Draw.withAlpha(0xFFFFFFFF, 0.06f * e));
-        // accent top line
-        d.fill(px + 12, py, px + pw - 12, py + 1, Draw.withAlpha(accent, 0.55f * e));
-
-        drawSidebar(d, mouseX, mouseY, accent, e, dt);
-        drawHeader(d, mouseX, mouseY, accent, e);
-        drawRows(d, mouseX, mouseY, accent, e);
-        drawPreview(d, accent, e);
-        drawFooter(d, mouseX, mouseY, accent, e, dt);
-
-        if (openColor != null) drawColorPopup(d, mouseX, mouseY, accent, e);
-        if (presetOpen) drawPresetPopup(d, mouseX, mouseY, accent, e);
-
-        if (now < toastUntil && !toast.isEmpty()) {
-            int tw = font.width(toast) + 20;
-            int tx = px + (pw - tw) / 2;
-            int ty = py + ph + 6;
-            d.rounded(tx, ty, tw, 20, 8, Draw.withAlpha(0xFF0D1018, 0.95f));
-            d.rounded(tx, ty, 3, 20, 2, accent);
-            d.text(toast, tx + 12, ty + 6, 0xFFE5E7EB, false);
-        }
-    }
-
-    private void drawSidebar(Draw d, int mouseX, int mouseY, int accent, float e, float dt) {
-        // logo
-        d.rounded(px + 14, py + 14, 26, 26, 8, accent);
-        d.rounded(px + 21, py + 21, 12, 12, 4, 0xFF0D1018);
-        d.rounded(px + 24, py + 24, 6, 6, 2, accent);
-        d.textScaled("KALEIDO", px + 46, py + 16, 1.0f, 0xFFF8FAFC, false);
-        d.textScaled("visual studio", px + 46, py + 28, 0.75f, Draw.withAlpha(0xFF94A3B8, e), false);
-
-        List<Schema.Category> cats = categories();
-        int sy = py + 60;
-        int targetY = sy + category * 32;
-        if (highlightY < 0f) highlightY = targetY;
-        highlightY += (targetY - highlightY) * Math.min(1f, dt * 18f);
-
-        // sliding highlight
-        d.rounded(px + 8, Math.round(highlightY), sidebarW - 16, 30, 8, Draw.withAlpha(accent, 0.20f));
-        d.rounded(px + 8, Math.round(highlightY) + 8, 3, 14, 2, accent);
-
-        for (int i = 0; i < cats.size(); i++) {
-            int iy = sy + i * 32;
-            boolean sel = i == category;
-            boolean hov = mouseX >= px && mouseX < px + sidebarW && mouseY >= iy && mouseY < iy + 30 && !sel;
-            if (hov) d.rounded(px + 8, iy, sidebarW - 16, 30, 8, Draw.withAlpha(0xFFFFFFFF, 0.05f));
-            // icon
-            int ic = px + 20;
-            int cc = sel ? accent : 0xFF64748B;
-            drawCategoryIcon(d, i, ic, iy + 11, cc);
-            d.text(cats.get(i).name, px + 38, iy + 11, sel ? 0xFFF8FAFC : 0xFF94A3B8, false);
-            if (sel) d.fill(px + sidebarW - 22, iy + 14, px + sidebarW - 18, iy + 16, accent);
-        }
-
-        // version footer
-        if (State.irisShaders) {
-            d.text("Iris shaders on", px + 14, py + ph - 46, Draw.withAlpha(0xFFFBBF24, e), false);
-            d.text("sky + fog paused", px + 14, py + ph - 34, Draw.withAlpha(0xFF94A3B8, e), false);
-        }
-        d.text("Kaleido " + KaleidoClient.VERSION, px + 14, py + ph - 34 + (State.irisShaders ? -10 : 0), Draw.withAlpha(0xFF64748B, e), false);
-        d.text("MC " + KaleidoClient.MINECRAFT, px + 14, py + ph - 22, Draw.withAlpha(0xFF475569, e), false);
-    }
-
-    private void drawCategoryIcon(Draw d, int index, int x, int y, int c) {
-        switch (index) {
-            case 0 -> { // sky: sun + horizon
-                d.rounded(x, y + 4, 10, 2, 1, c);
-                d.rounded(x + 3, y, 4, 4, 2, c);
-            }
-            case 1 -> { // view model: hand block
-                d.rounded(x, y, 6, 10, 2, c);
-                d.rounded(x + 6, y + 3, 4, 7, 2, c);
-            }
-            case 2 -> { // fog: three bars
-                d.rounded(x, y, 10, 2, 1, c);
-                d.rounded(x + 2, y + 4, 8, 2, 1, c);
-                d.rounded(x, y + 8, 6, 2, 1, c);
-            }
-            case 3 -> { // target: crosshair
-                d.rounded(x + 4, y, 2, 4, 1, c);
-                d.rounded(x + 4, y + 6, 2, 4, 1, c);
-                d.rounded(x, y + 4, 4, 2, 1, c);
-                d.rounded(x + 6, y + 4, 4, 2, 1, c);
-                d.rounded(x + 4, y + 4, 2, 2, 1, c);
-            }
-            case 4 -> { // effects: sparkles
-                d.rounded(x + 3, y, 4, 10, 2, c);
-                d.rounded(x, y + 3, 10, 4, 2, c);
-            }
-            default -> { // hud: grid
-                d.rounded(x, y, 4, 4, 1, c);
-                d.rounded(x + 6, y, 4, 4, 1, c);
-                d.rounded(x, y + 6, 4, 4, 1, c);
-                d.rounded(x + 6, y + 6, 4, 4, 1, c);
-            }
-        }
-    }
-
-    private void drawHeader(Draw d, int mouseX, int mouseY, int accent, float e) {
-        int sx = contentX, sy = py + 9, sw = contentW, sh = 24;
-        boolean focused = searchFocused;
-        d.rounded(sx, sy, sw, sh, 8, Draw.withAlpha(0xFF161B29, e));
-        if (focused) d.rounded(sx, sy, sw, sh, 8, Draw.withAlpha(accent, 0.10f));
-        if (focused) {
-            // accent underline
-            d.rounded(sx + 8, sy + sh - 2, sw - 16, 1, 1, Draw.withAlpha(accent, 0.9f));
-        }
-        // magnifier icon
-        int ix = sx + 9, iy = sy + 8;
-        d.rounded(ix, iy, 6, 6, 3, 0x00000000);
-        d.fill(ix + 1, iy, ix + 5, iy + 1, 0xFF94A3B8);
-        d.fill(ix + 1, iy + 5, ix + 5, iy + 6, 0xFF94A3B8);
-        d.fill(ix, iy + 1, ix + 1, iy + 5, 0xFF94A3B8);
-        d.fill(ix + 5, iy + 1, ix + 6, iy + 5, 0xFF94A3B8);
-        d.fill(ix + 5, iy + 5, ix + 8, iy + 7, 0xFF94A3B8);
-        if (search.isEmpty()) {
-            d.text(focused ? "Type to search settings..." : "Search settings", sx + 22, sy + 8, 0xFF64748B, false);
-        } else {
-            d.text(search, sx + 22, sy + 8, 0xFFF1F5F9, false);
-        }
-        if (focused && (System.currentTimeMillis() / 500) % 2 == 0) {
-            int cw = search.isEmpty() ? 0 : font.width(search);
-            d.fill(sx + 22 + cw + 1, sy + 6, sx + 23 + cw, sy + 17, accent);
-        }
-        if (!search.isEmpty()) {
-            int cx = sx + sw - 18;
-            d.fill(cx + 3, sy + 8, cx + 4, sy + 16, 0xFF94A3B8);
-            d.fill(cx + 8, sy + 8, cx + 9, sy + 16, 0xFF94A3B8);
-            d.fill(cx + 4, sy + 9, cx + 8, sy + 10, 0xFF94A3B8);
-            d.fill(cx + 4, sy + 14, cx + 8, sy + 15, 0xFF94A3B8);
-        }
-    }
-
-    private void drawRows(Draw d, int mouseX, int mouseY, int accent, float e) {
-        String q = search.trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) {
-            Schema.Category cat = categories().get(category);
-            d.text(cat.subtitle, contentX, py + ph - 62, Draw.withAlpha(0xFF64748B, 0.0f), false);
-        }
-        d.scissor(contentX - 4, contentTop, previewX - 6, contentBottom);
-        boolean anyShown = false;
-        for (int i = 0; i < rows.size() && i < hoverAnim.length; i++) {
-            Row r = rows.get(i);
-            if (r.y + r.h < contentTop - 4 || r.y > contentBottom + 4) continue;
-            anyShown = true;
-            if (r.header != null) {
-                d.text(r.header.toUpperCase(Locale.ROOT), r.x + 2, r.y + 6, Draw.withAlpha(accent, 0.9f), false);
-                d.fill(r.x + 2 + font.width(r.header.toUpperCase(Locale.ROOT)) + 8, r.y + 11, r.x + r.w - 4, r.y + 12, Draw.withAlpha(0xFFFFFFFF, 0.06f));
-                continue;
-            }
-            drawSettingRow(d, r, hoverAnim[i], accent, e, i);
-        }
-        if (!anyShown) {
-            d.textCentered("No settings match \"" + search + "\"", contentX + contentW / 2, contentTop + 40, 0xFF64748B, false);
-        }
-        d.unscissor();
-
-        // scrollbar
-        float ms = maxScroll();
-        if (ms > 0.5f) {
-            int trackX = previewX - 12;
-            int trackY = contentTop;
-            int trackH = contentBottom - contentTop;
-            d.rounded(trackX, trackY, 3, trackH, 2, Draw.withAlpha(0xFFFFFFFF, 0.05f));
-            int thumbH = Math.max(24, Math.round(trackH * (trackH / (trackH + ms))));
-            int thumbY = trackY + Math.round((trackH - thumbH) * (scroll / ms));
-            d.rounded(trackX, thumbY, 3, thumbH, 2, Draw.withAlpha(accent, 0.8f));
-        }
-
-        // category summary at bottom of content area
-        if (q.isEmpty()) {
-            String sub = categories().get(category).subtitle;
-            d.text(sub, contentX, contentBottom - 10, 0xFF64748B, false);
-        }
-    }
-
-    private void drawSettingRow(Draw d, Row r, float hover, int accent, float e, int index) {
-        Schema.Setting s = r.setting;
-        boolean active = isActive(s);
-        int bg = Draw.lerpColor(Draw.withAlpha(0xFF141926, 0.85f * e), Draw.withAlpha(0xFF1B2233, 0.95f * e), hover);
-        d.rounded(r.x, r.y, r.w, r.h, 8, bg);
-        if (hover > 0.01f) {
-            d.rounded(r.x, r.y, r.w, r.h, 8, Draw.withAlpha(accent, 0.07f * hover));
-        }
-        if (!s.isDefault()) {
-            // modified marker
-            d.rounded(r.x + 1, r.y + 12, 2, 10, 1, Draw.withAlpha(accent, 0.9f));
-            d.rounded(r.x + 1, r.y + 12, 2, 10, 1, Draw.withAlpha(accent, 0.9f * e));
-        }
-        int labelColor = active ? 0xFFF1F5F9 : 0xFFAEB8C7;
-        d.text(s.label, r.x + 10, r.y + 5, labelColor, false);
-
-        switch (s.type) {
-            case TOGGLE -> {
-                boolean on = (Boolean) s.value();
-                int tw = 26, th = 14;
-                int tx = r.x + r.w - tw - 8, ty = r.y + 10;
-                d.rounded(tx, ty, tw, th, 7, on ? Draw.withAlpha(accent, 0.95f) : 0xFF2A3244);
-                int kx = on ? tx + tw - 12 : tx + 2;
-                d.rounded(kx, ty + 2, 10, 10, 5, on ? 0xFFFFFFFF : 0xFF94A3B8);
-                d.rounded(tx, ty, tw, th, 7, Draw.withAlpha(accent, 0.25f * hover * (on ? 1f : 0.4f)));
-            }
-            case SLIDER -> {
-                float v = (Float) s.value();
-                float t = (s.max - s.min) < 1e-6f ? 0f : Mth.clamp((v - s.min) / (s.max - s.min), 0f, 1f);
-                String val = formatValue(s, v);
-                d.text(val, r.x + r.w - 10 - font.width(val), r.y + 5, 0xFFE2E8F0, false);
-                int tx = r.x + 10, tw = r.w - 20, ty = r.y + 21;
-                d.rounded(tx, ty, tw, 4, 2, 0xFF232B3D);
-                int fw = Math.max(4, Math.round(tw * t));
-                d.rounded(tx, ty, fw, 4, 2, Draw.withAlpha(accent, 0.95f));
-                int kx = tx + Math.round(tw * t) - 4;
-                boolean drag = draggingSlider == s;
-                d.rounded(kx - 1, ty - 3, 10, 10, 5, drag ? 0xFFFFFFFF : 0xFFE2E8F0);
-                d.rounded(kx, ty - 2, 8, 8, 4, accent);
-                d.rounded(kx + 2, ty, 4, 4, 2, 0xFFFFFFFF);
-            }
-            case COLOR -> {
-                int c = (Integer) s.value();
-                int sw = 30, sh = 16;
-                int sx = r.x + r.w - sw - 8, sy = r.y + 9;
-                // checkerboard-ish border for alpha
-                d.rounded(sx - 1, sy - 1, sw + 2, sh + 2, 5, 0xFF2A3244);
-                d.rounded(sx, sy, sw, sh, 4, c | 0xFF000000);
-                if ((c >>> 24) < 255) {
-                    d.rounded(sx, sy, sw / 2, sh, 4, c);
-                }
-                d.rounded(sx, sy, sw, sh, 4, Draw.withAlpha(0xFFFFFFFF, 0.10f + 0.15f * hover));
-                // shine
-                d.fill(sx + 3, sy + 2, sx + sw - 3, sy + 3, Draw.withAlpha(0xFFFFFFFF, 0.25f));
-            }
-            case CHOICE -> {
-                int idx = Math.round((Float) s.value());
-                String lbl = s.optionLabels[Math.min(idx, s.optionLabels.length - 1)];
-                int aw = 12;
-                int rx = r.x + r.w - 8;
-                int lx = rx - aw - font.width(lbl) - 6;
-                d.text(lbl, lx, r.y + 5, 0xFFE2E8F0, false);
-                // left arrow
-                d.rounded(lx - aw - 4, r.y + 8, 4, 2, 1, hover > 0.3f ? accent : 0xFF64748B);
-                d.rounded(lx - aw - 2, r.y + 6, 2, 2, 1, hover > 0.3f ? accent : 0xFF64748B);
-                d.rounded(lx - aw - 2, r.y + 10, 2, 2, 1, hover > 0.3f ? accent : 0xFF64748B);
-                // right arrow
-                d.rounded(rx - 4, r.y + 8, 4, 2, 1, hover > 0.3f ? accent : 0xFF64748B);
-                d.rounded(rx - 2, r.y + 6, 2, 2, 1, hover > 0.3f ? accent : 0xFF64748B);
-                d.rounded(rx - 2, r.y + 10, 2, 2, 1, hover > 0.3f ? accent : 0xFF64748B);
-            }
-        }
-    }
-
-    private boolean isActive(Schema.Setting s) {
-        // logical "feature on" state comes from the live derived state
-        return switch (s.id) {
-            case "sky.enabled", "sky.top", "sky.horizon", "sky.blend", "sky.starDensity", "sky.starColor", "sky.aurora",
-                 "sky.sunScale", "sky.moonScale", "sky.timeOverride", "sky.timeOfDay" -> State.skyActive;
-            case "vm.enabled" -> State.vmActive;
-            case "fog.enabled", "fog.color", "fog.strength", "fog.start", "fog.end" -> State.fogActive;
-            case "target.outlineEnabled", "target.outlineColor", "target.outlineWidth" -> State.outlineActive;
-            case "target.crosshairEnabled", "target.crosshairStyle", "target.crosshairColor", "target.crosshairSize",
-                 "target.crosshairGap", "target.crosshairThickness", "target.crosshairOutline" -> State.crosshairActive;
-            case "target.hitEnabled", "target.hitColor", "target.hitCount", "target.hitSize" -> State.hitActive;
-            case "fx.trailsEnabled", "fx.trailColor", "fx.trailIntensity" -> State.trailsActive;
-            case "fx.ambientEnabled", "fx.ambientColor", "fx.ambientDensity" -> State.ambientActive;
-            case "fx.gradeEnabled", "fx.gradeTint", "fx.gradeStrength", "fx.gradeVignette" -> State.gradeActive;
-            case "fx.zoomFov", "fx.zoomEase" -> true;
-            case "hud.fps" -> State.hudFps;
-            case "hud.coords" -> State.hudCoords;
-            case "hud.armor" -> State.hudArmor;
-            case "hud.potions" -> State.hudPotions;
-            case "hud.keystrokes" -> State.hudKeystrokes;
-            default -> true;
-        };
-    }
-
-    private String formatValue(Schema.Setting s, float v) {
-        String num;
-        if (s.step >= 1f) num = String.valueOf(Math.round(v));
-        else num = String.format(Locale.ROOT, "%.2f", v);
-        String suffix = s.suffix;
-        if (suffix.equals("%")) {
-            return Math.round(v * 100f) + "%";
-        }
-        return num + suffix;
-    }
-
-    private void drawFooter(Draw d, int mouseX, int mouseY, int accent, float e, float dt) {
-        int fy = py + ph - 32;
-        int bx = contentX;
-        // Reset tab
-        bx = drawButton(d, "Reset tab", bx, fy, mouseX, mouseY, accent, e, 0) + 6;
-        bx = drawButton(d, "Reset all", bx, fy, mouseX, mouseY, accent, e, 1) + 6;
-        bx = drawButton(d, "Presets", bx, fy, mouseX, mouseY, accent, e, 2) + 6;
-        if (categories().get(category).hasHudEditor) {
-            bx = drawButton(d, "Edit HUD layout", bx, fy, mouseX, mouseY, accent, e, 3) + 6;
-        }
-
-        // accent dots
-        int total = ACCENTS.length * 18;
-        int ax = px + pw - 14 - total;
-        for (int i = 0; i < ACCENTS.length; i++) {
-            int cx = ax + i * 18;
-            boolean hov = mouseX >= cx && mouseX < cx + 16 && mouseY >= fy + 4 && mouseY < fy + 20;
-            accentHover[i] += ((hov ? 1f : 0f) - accentHover[i]) * Math.min(1f, dt * 20f);
-            int s = 12 + Math.round(accentHover[i] * 4f);
-            int off = (16 - s) / 2;
-            if (Config.get().accent == ACCENTS[i]) {
-                d.rounded(cx - 2, fy + 2, 20, 20, 10, Draw.withAlpha(ACCENTS[i], 0.30f));
-            }
-            d.rounded(cx + off, fy + 4 + off, s, s, s / 2, ACCENTS[i]);
-        }
-    }
-
-    private int drawButton(Draw d, String label, int x, int y, int mouseX, int mouseY, int accent, float e, int id) {
-        int w = 20 + font.width(label);
-        boolean hov = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 22;
-        d.rounded(x, y, w, 22, 7, hov ? Draw.withAlpha(accent, 0.28f) : Draw.withAlpha(0xFF1B2233, 0.9f * e));
-        d.text(label, x + 10, y + 7, hov ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-        return x + w;
-    }
-
-    // ------------------------------------------------------------------ preview
-
-    private void drawPreview(Draw d, int accent, float e) {
-        int x = previewX, y = contentTop - 4, w = previewW, h = contentBottom - contentTop + 8;
-        d.rounded(x, y, w, h, 10, Draw.withAlpha(0xFF0A0D14, 0.95f * e));
-        d.rounded(x, y, w, h, 10, Draw.withAlpha(0xFFFFFFFF, 0.04f * e));
-        d.text("LIVE PREVIEW", x + 10, y + 8, 0xFF64748B, false);
-
-        int sx = x + 10, sy = y + 22, sw = w - 20, sh = Math.min(h - 34, Math.round(sw * 0.62f));
-        // ---- mini sky scene, drawn clipped to the scene rectangle
-        d.pushMatrix();
-        d.scissor(sx, sy, sx + sw, sy + sh);
-        // sky gradient
-        int top, horizon;
-        if (State.skyActive) {
-            top = State.skyTop | 0xFF000000;
-            horizon = State.skyHorizon | 0xFF000000;
-        } else {
-            top = 0xFF3B6FD4;
-            horizon = 0xFF9CC4FF;
-        }
-        d.gradient(sx, sy, sx + sw, sy + sh, top, horizon);
-        long t = System.currentTimeMillis();
-        float time = (t % 12000) / 12000f;
-        // stars
-        if (State.skyActive) {
-            int starCount = Math.round(26 * State.skyStarDensity);
-            for (int i = 0; i < starCount; i++) {
-                int hx = (i * 73 + 17) % 97;
-                int hy = (i * 37 + 11) % 53;
-                float tw = 0.55f + 0.45f * (float) Math.sin(time * 20f + i);
-                int px = sx + 3 + (hx * (sw - 6)) / 97;
-                int pyy = sy + 2 + (hy * (sh / 2)) / 53;
-                d.fill(px, pyy, px + 1, pyy + 1, Draw.withAlpha(State.skyStarColor | 0xFF000000, 0.9f * tw * Math.min(1f, State.skyStarDensity)));
-            }
-        }
-        // aurora bands
-        if (State.skyActive && State.skyAurora > 0.01f) {
-            for (int band = 0; band < 3; band++) {
-                for (int i = 0; i < sw; i += 2) {
-                    float ph = i * 0.06f + time * (6f + band) + band * 1.7f;
-                    int bh = 10 + Math.round(8f * (float) Math.sin(ph) + 4f * (float) Math.sin(ph * 2.3f));
-                    int by = sy + sh / 2 - 24 + band * 9 + Math.round(3f * (float) Math.sin(ph * 0.7f + 1.2f));
-                    int col = band == 0 ? 0xFF3DF5C8 : (band == 1 ? 0xFF7C5CFF : 0xFFFF5CD6);
-                    d.fill(sx + i, by - bh, sx + i + 2, by + 4, Draw.withAlpha(col, 0.26f * State.skyAurora));
-                }
-            }
-        }
-        // sun / moon
-        float day = State.skyTimeOverride ? State.skyTime : 0.5f + 0.25f * (float) Math.sin(time * Math.PI * 2);
-        int sunSize = Math.round(14 * (State.skyActive ? State.skySunScale : 1f));
-        int sunX = sx + Math.round(sw * 0.2f + sw * 0.6f * day) - sunSize / 2;
-        int sunY = sy + Math.round(sh * 0.42f - Math.abs((float) Math.sin(day * Math.PI)) * sh * 0.3f);
-        d.rounded(sunX - 3, sunY - 3, sunSize + 6, sunSize + 6, (sunSize + 6) / 2, 0x33FFE08A);
-        d.rounded(sunX, sunY, sunSize, sunSize, sunSize / 2, 0xFFFFE9A3);
-        int moonSize = Math.round(11 * (State.skyActive ? State.skyMoonScale : 1f));
-        int moonX = sx + sw - 14 - moonSize / 2;
-        int moonY = sy + 10;
-        d.rounded(moonX, moonY, moonSize, moonSize, moonSize / 2, 0xFFE2E8F0);
-        d.rounded(moonX + moonSize / 3, moonY, moonSize, moonSize, moonSize / 2, top);
-
-        // ground
-        int gy = sy + Math.round(sh * 0.72f);
-        d.gradient(sx, gy, sx + sw, sy + sh, Draw.withAlpha(horizon, 0.55f), 0xFF070A12);
-        d.fill(sx, gy, sx + sw, gy + 1, Draw.withAlpha(horizon, 0.9f));
-
-        // fog wash
-        if (State.fogActive) {
-            int fc = State.fogColor | 0xFF000000;
-            d.gradient(sx, sy + sh / 2, sx + sw, sy + sh, Draw.withAlpha(fc, 0.0f), Draw.withAlpha(fc, 0.75f * State.fogStrength));
-        }
-
-        // hand view model indicator
-        if (State.vmActive) {
-            d.pushMatrix();
-            d.translate(sx + sw - 34 - State.vmMainX * 24f, sy + sh - 20 + State.vmMainY * 24f);
-            d.rotate((float) Math.toRadians(State.vmMainRotZ * 0.6f));
-            d.scale(Math.max(0.4f, State.vmMainScale * 0.6f));
-            d.rounded(-10, -22, 20, 34, 6, 0xFFF2C6A0);
-            d.rounded(-10, -22, 20, 10, 6, 0xFF3B82F6);
-            d.popMatrix();
-        }
-
-        // colour grade
-        if (State.gradeActive) {
-            d.fill(sx, sy, sx + sw, sy + sh, Draw.withAlpha(State.gradeTint | 0xFF000000, State.gradeStrength));
-            int vg = Math.round(10 + 14 * State.gradeVignette);
-            d.gradient(sx, sy, sx + sw, sy + vg, 0x66000000, 0x00000000);
-            d.gradient(sx, sy + sh - vg, sx + sw, sy + sh, 0x00000000, 0x66000000);
-        }
-
-        // block outline
-        if (State.outlineActive) {
-            int obx = sx + 14, oby = gy - 26, ow = 26, oh = 26;
-            d.rounded(obx, oby, ow, oh, 3, Draw.withAlpha(0xFF000000, 0.25f));
-            int t2 = Math.max(1, Math.round(State.outlineWidth * 0.7f));
-            int oc = State.outlineColor | 0xFF000000;
-            d.fill(obx, oby, obx + ow, oby + t2, oc);
-            d.fill(obx, oby + oh - t2, obx + ow, oby + oh, oc);
-            d.fill(obx, oby, obx + t2, oby + oh, oc);
-            d.fill(obx + ow - t2, oby, obx + ow, oby + oh, oc);
-        }
-
-        // crosshair in the centre of the scene
-        if (State.crosshairActive) {
-            Crosshair.draw(d, sx + sw / 2 + 22, sy + Math.round(sh * 0.42f));
-        } else {
-            vanillaCrosshair(d, sx + sw / 2 + 22, sy + Math.round(sh * 0.42f));
-        }
-        d.unscissor();
-        d.popMatrix();
-
-        // caption / chips
-        int cy = sy + sh + 8;
-        chip(d, State.skyActive ? "sky on" : "sky off", sx, cy, sw, State.skyActive, accent);
-        cy += 16;
-        chip(d, State.fogActive ? "fog on" : "fog off", sx, cy, sw, State.fogActive, accent);
-        cy += 16;
-        chip(d, State.crosshairActive ? "crosshair on" : "crosshair off", sx, cy, sw, State.crosshairActive, accent);
-        cy += 16;
-        if (cy + 14 < y + h) {
-            chip(d, State.gradeActive ? "grade on" : "grade off", sx, cy, sw, State.gradeActive, accent);
-        }
-    }
-
-    private void chip(Draw d, String text, int x, int y, int w, boolean on, int accent) {
-        d.rounded(x, y, w, 13, 4, on ? Draw.withAlpha(accent, 0.22f) : Draw.withAlpha(0xFFFFFFFF, 0.04f));
-        d.rounded(x + 4, y + 4, 5, 5, 3, on ? accent : 0xFF475569);
-        d.text(text, x + 13, y + 3, on ? 0xFFF1F5F9 : 0xFF64748B, false);
-    }
-
-    private void vanillaCrosshair(Draw d, int cx, int cy) {
-        for (int i = -5; i <= 5; i++) {
-            if (Math.abs(i) < 2) continue;
-            d.fill(cx + i, cy - 1, cx + i + 1, cy + 1, 0xE6FFFFFF);
-            d.fill(cx - 1, cy + i, cx + 1, cy + i + 1, 0xE6FFFFFF);
-        }
-    }
-
-    // ------------------------------------------------------------------ popups
-
-    private void drawColorPopup(Draw d, int mouseX, int mouseY, int accent, float e) {
-        int w = 204, h = 168;
-        int x = popupX, y = popupY;
-        int color = (Integer) openColor.value();
-        d.rounded(x - 2, y - 2, w + 4, h + 4, 11, Draw.withAlpha(0xFF000000, 0.45f));
-        d.rounded(x, y, w, h, 9, 0xFF121826);
-        d.fill(x + 10, y, x + w - 10, y + 1, Draw.withAlpha(accent, 0.8f));
-        d.text("Color: " + openColor.label, x + 10, y + 8, 0xFFE2E8F0, false);
-        // preview swatch
-        d.rounded(x + w - 42, y + 6, 32, 12, 4, color | 0xFF000000);
-
-        // palette
-        for (int i = 0; i < 20; i++) {
-            int cx = x + 8 + (i % 8) * 23;
-            int cy = y + 22 + (i / 8) * 20;
-            boolean hov = mouseX >= cx && mouseX < cx + 20 && mouseY >= cy && mouseY < cy + 17;
-            d.rounded(cx, cy, 20, 17, 3, PALETTE[i]);
-            if (hov) d.rounded(cx, cy, 20, 17, 3, Draw.withAlpha(0xFFFFFFFF, 0.25f));
-        }
-
-        // RGBA sliders
-        String[] names = {"R", "G", "B", "A"};
-        int baseY = y + 92;
-        for (int i = 0; i < 4; i++) {
-            int sy = baseY + i * 15;
-            int val = (color >> (24 - i * 8)) & 0xFF;
-            int channel = i == 0 ? 0xFFFF0000 : (i == 1 ? 0xFF00FF00 : (i == 2 ? 0xFF0000FF : 0xFF808080));
-            d.text(names[i], x + 8, sy, 0xFF94A3B8, false);
-            int sx = x + 22, sw = 140;
-            d.rounded(sx, sy, sw, 6, 3, 0xFF232B3D);
-            int fw = Math.max(3, Math.round(sw * val / 255f));
-            d.rounded(sx, sy, fw, 6, 3, channel);
-            int kx = sx + Math.round(sw * val / 255f);
-            d.rounded(kx - 2, sy - 2, 6, 10, 3, 0xFFFFFFFF);
-            d.text(String.valueOf(val), x + 168, sy, 0xFFE2E8F0, false);
-        }
-        d.text("Click outside to close", x + 10, y + h - 11, 0xFF475569, false);
-    }
-
-    private void drawPresetPopup(Draw d, int mouseX, int mouseY, int accent, float e) {
-        List<String> names = Config.presetNames();
-        int w = 232;
-        int h = 42 + names.size() * 20 + 28;
-        int x = px + (pw - w) / 2;
-        int y = py + (ph - h) / 2;
-        d.rounded(x - 3, y - 3, w + 6, h + 6, 13, Draw.withAlpha(0xFF000000, 0.5f));
-        d.rounded(x, y, w, h, 10, 0xFF121826);
-        d.fill(x + 10, y, x + w - 10, y + 1, accent);
-        d.text("Presets", x + 12, y + 10, 0xFFF1F5F9, false);
-        d.text("Click a name to apply it", x + 12, y + 24, 0xFF64748B, false);
-        for (int i = 0; i < names.size(); i++) {
-            String name = names.get(i);
-            int ry = y + 40 + i * 20;
-            boolean hov = mouseX >= x + 8 && mouseX < x + w - 30 && mouseY >= ry && mouseY < ry + 18;
-            boolean active = name.equals(Config.get().currentPreset);
-            d.rounded(x + 8, ry, w - 16, 18, 5, hov ? Draw.withAlpha(accent, 0.25f) : Draw.withAlpha(0xFFFFFFFF, 0.04f));
-            if (active) d.rounded(x + 11, ry + 6, 6, 6, 3, accent);
-            d.text(name, x + 22, ry + 5, active ? 0xFFFFFFFF : 0xFFCBD5E1, false);
-            boolean delHov = mouseX >= x + w - 26 && mouseX < x + w - 8 && mouseY >= ry && mouseY < ry + 18;
-            d.text("x", x + w - 21, ry + 5, delHov ? 0xFFFF6B6B : 0xFF64748B, false);
-        }
-        int by = y + h - 26;
-        boolean hov = mouseX >= x + 8 && mouseX < x + w - 8 && mouseY >= by && mouseY < by + 18;
-        d.rounded(x + 8, by, w - 16, 18, 6, hov ? Draw.withAlpha(accent, 0.9f) : Draw.withAlpha(accent, 0.6f));
-        d.textCentered("Save current as new preset", x + w / 2, by + 5, 0xFF0D1018, false);
     }
 }
