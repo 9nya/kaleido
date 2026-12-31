@@ -297,10 +297,9 @@ public final class Schema {
         list.add(vm);
 
         // ------------------------------------------------------------ Fog
-        Mod fog = new Mod("fog", "Fog", "visual", "hand",
+        Mod fog = new Mod("fog", "Fog", "visual", "fog",
                 () -> Config.get().fog.enabled, v -> Config.get().fog.enabled = v,
                 () -> { Config.get().fog = new Config.Fog(); State.recompute(); });
-        fog.settings.clear();
         add(fog, "fog.color", "Fog Color", "", Type.COLOR, 0, 0, 0, null, null,
                 () -> Config.get().fog.color, v -> Config.get().fog.color = (Integer) v, d.fog.color);
         add(fog, "fog.strength", "Color Strength", "%", Type.SLIDER, 0, 1, 0.05f, null, null,
