@@ -6,18 +6,22 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class KaleidoClient implements ClientModInitializer {
     public static final String MOD_ID = "kaleido";
     public static final Logger LOGGER = LoggerFactory.getLogger("kaleido");
-    public static final String VERSION = /*$ mod_version*/"1.0.0";
+    public static final String VERSION = /*$ mod_version*/"1.1.0";
     public static final String MINECRAFT = /*$ minecraft*/"26.3";
 
     /** Optional compatibility flags, set by the compat checker at startup. */
     public static boolean irisPresent;
     public static boolean sodiumPresent;
+
+    private static boolean forcingSprint;
+    private static boolean forcingSneak;
 
     @Override
     public void onInitializeClient() {
@@ -71,10 +75,28 @@ public class KaleidoClient implements ClientModInitializer {
                 }
             } else if (current instanceof KaleidoScreen) {
                 GameCompat.openScreen(mc, null);
+            } else if (current instanceof TitleScreen) {
+                // the menu and its preview also work from the title screen
+                GameCompat.openScreen(mc, new KaleidoScreen());
             }
         }
-        State.zoomHeld = GameCompat.currentScreen(mc) == null && mc.player != null && Keys.ZOOM.isDown();
+        Screen current = GameCompat.currentScreen(mc);
+        State.zoomHeld = current == null && mc.player != null && State.zoomKeyEnabled && Keys.ZOOM.isDown();
         State.updateZoom();
+
+        // Utility: sprint / sneak toggle. Works by holding the vanilla key mappings, so it is
+        // the same input as holding the keys and gives no movement or gameplay advantage.
+        boolean inGame = mc.player != null && current == null;
+        boolean sprintOn = inGame && State.toggleSprint;
+        boolean sneakOn = inGame && State.toggleSneak;
+        if (sprintOn) mc.options.keySprint.setDown(true);
+        else if (forcingSprint) mc.options.keySprint.setDown(false);
+        forcingSprint = sprintOn;
+        if (sneakOn) mc.options.keyShift.setDown(true);
+        else if (forcingSneak) mc.options.keyShift.setDown(false);
+        forcingSneak = sneakOn;
+
+        HudData.tick(mc);
         Effects.tick(mc);
     }
 }
