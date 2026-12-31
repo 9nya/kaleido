@@ -1,0 +1,31 @@
+name: Fetch screenshots (temporary)
+
+on:
+  push:
+    paths:
+      - ".github/workflows/fetch-screenshots.yml"
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download screenshots
+        run: |
+          mkdir -p docs/screenshots
+          curl -fsSL https://envs.sh/AC2h5ZNA.png -o docs/screenshots/01-menu-hand-aura.png
+          curl -fsSL https://envs.sh/UIMZt4VO.png -o docs/screenshots/02-preview-sky.png
+          curl -fsSL https://envs.sh/pOSq4RRH.png -o docs/screenshots/03-hud-settings.png
+          curl -fsSL https://envs.sh/SPSlrZx6.png -o docs/screenshots/04-hud-editor.png
+          curl -fsSL https://envs.sh/LKJ57XN6.png -o docs/screenshots/05-ingame-hud.png
+          curl -fsSL https://envs.sh/afCTP43b.png -o docs/screenshots/06-title-button.png
+          ls -l docs/screenshots
+      - name: Commit
+        run: |
+          git config user.name "Kaleido Bot"
+          git config user.email "bot@kaleido.local"
+          git add docs/screenshots
+          git commit -m "Kaleido 1.1.0: add real in-game screenshots"
+          git push
