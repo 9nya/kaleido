@@ -1,0 +1,27 @@
+name: Apply stage 3b files
+
+on: push
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Download and extract
+        run: |
+          curl -fsSL -o /tmp/stage3b.tar.gz https://litter.catbox.moe/3gzsvl.gz
+          tar -xzf /tmp/stage3b.tar.gz -C .
+          grep -c sunsetColor src/main/java/dev/kaleido/State.java
+      - name: Commit and push
+        run: |
+          git config user.name "Kaleido"
+          git config user.email "kaleido@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Kaleido 1.2.0 stage 3: sunset color, sky layer research notes, MEGA_SPEC checklist"
+          git push
