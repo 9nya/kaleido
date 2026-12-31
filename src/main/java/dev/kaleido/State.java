@@ -13,7 +13,8 @@ public final class State {
     public static boolean skyActive;
     public static int skyTop, skyHorizon, skyStarColor;
     public static float skyStarDensity, skyAurora, skySunScale, skyMoonScale, skyHorizonBlend;
-    public static boolean skyTimeOverride;
+    /** Client-side time override (Time & Weather mod, uses the sky time slider). */
+    public static boolean timeOverride;
     public static float skyTime;
 
     // fog
@@ -36,6 +37,7 @@ public final class State {
     public static boolean trailsActive, ambientActive, gradeActive;
     public static int trailColor, ambientColor, gradeTint;
     public static float trailIntensity, ambientDensity, gradeStrength, gradeVignette;
+    public static boolean zoomEnabled;
     public static float zoomFov, zoomEase;
     /** Smoothed zoom in [zoomFov, 1]. 1 = not zoomed. */
     public static float zoomCurrent = 1.0f;
@@ -49,8 +51,33 @@ public final class State {
     public static int swingStyle;
 
     // hud
+    public static boolean hudActive;
     public static boolean hudBg, hudFps, hudCoords, hudArmor, hudPotions, hudKeystrokes;
-    public static float fpsX, fpsY, coordsX, coordsY, armorX, armorY, potionsX, potionsY, keysX, keysY;
+    public static boolean hudCpsLeft, hudCpsRight, hudPing, hudDirection, hudBiome, hudClock, hudSession, hudMemory, hudServer, hudItem, hudCombo, hudReach;
+    public static float[] hudX = new float[17];
+    public static float[] hudY = new float[17];
+    public static float[] hudElScale = new float[17];
+    public static float hudScale;
+
+    // hand aura
+    public static boolean auraActive, auraMain, auraOff;
+    public static int auraMainStyle, auraMainColor, auraOffStyle, auraOffColor;
+    public static float auraMainSize, auraMainSpeed, auraMainOpacity;
+    public static float auraOffSize, auraOffSpeed, auraOffOpacity;
+
+    // utility
+    public static boolean zoomKeyEnabled, toggleSprint, toggleSneak, screenshotHelper;
+
+    // visual extras
+    public static boolean itemPhysics, chatActive, chatColorEnabled, scoreboardHide, bossHide;
+    public static int chatColor;
+    public static float chatScale;
+    public static float bossScale;
+    public static boolean nameTagsActive, nameTagHide, nameTagColorEnabled;
+    public static int nameTagColor;
+    public static boolean hurtCamOff;
+    /** 0 vanilla, 1 clear, 2 rain, 3 thunder. */
+    public static int weather;
 
     // misc
     public static int accent;
@@ -69,7 +96,7 @@ public final class State {
         skySunScale = c.sky.sunScale;
         skyMoonScale = c.sky.moonScale;
         skyHorizonBlend = c.sky.horizonBlend;
-        skyTimeOverride = c.sky.timeOverride;
+        timeOverride = c.sky.timeOverride && !irisShaders;
         skyTime = c.sky.timeOfDay;
 
         fogActive = c.fog.enabled && !irisShaders;
@@ -103,7 +130,8 @@ public final class State {
         gradeTint = c.effects.gradeTint;
         gradeStrength = c.effects.gradeStrength;
         gradeVignette = c.effects.gradeVignette;
-        zoomFov = c.effects.zoomFov;
+        zoomEnabled = c.utility.zoomEnabled;
+        zoomFov = Math.max(0.05f, c.effects.zoomFov);
         zoomEase = c.effects.zoomEase;
 
         vmActive = c.viewModel.enabled;
@@ -126,24 +154,70 @@ public final class State {
         reduceEquip = c.viewModel.reduceEquip;
         reduceEat = c.viewModel.reduceEat;
 
+        hudActive = c.hud.enabled;
         hudBg = c.hud.background;
+        hudScale = c.hud.scale;
         hudFps = c.hud.fps;
         hudCoords = c.hud.coords;
         hudArmor = c.hud.armor;
         hudPotions = c.hud.potions;
         hudKeystrokes = c.hud.keystrokes;
-        fpsX = c.hud.fpsX;
-        fpsY = c.hud.fpsY;
-        coordsX = c.hud.coordsX;
-        coordsY = c.hud.coordsY;
-        armorX = c.hud.armorX;
-        armorY = c.hud.armorY;
-        potionsX = c.hud.potionsX;
-        potionsY = c.hud.potionsY;
-        keysX = c.hud.keystrokesX;
-        keysY = c.hud.keystrokesY;
+        hudCpsLeft = c.hud.cpsLeft;
+        hudCpsRight = c.hud.cpsRight;
+        hudPing = c.hud.ping;
+        hudDirection = c.hud.direction;
+        hudBiome = c.hud.biome;
+        hudClock = c.hud.clock;
+        hudSession = c.hud.session;
+        hudMemory = c.hud.memory;
+        hudServer = c.hud.server;
+        hudItem = c.hud.item;
+        hudCombo = c.hud.combo;
+        hudReach = c.hud.reach;
+        float[] hx = {c.hud.fpsX, c.hud.coordsX, c.hud.armorX, c.hud.potionsX, c.hud.keystrokesX, c.hud.cpsLeftX, c.hud.cpsRightX, c.hud.pingX, c.hud.directionX, c.hud.biomeX, c.hud.clockX, c.hud.sessionX, c.hud.memoryX, c.hud.serverX, c.hud.itemX, c.hud.comboX, c.hud.reachX};
+        float[] hy = {c.hud.fpsY, c.hud.coordsY, c.hud.armorY, c.hud.potionsY, c.hud.keystrokesY, c.hud.cpsLeftY, c.hud.cpsRightY, c.hud.pingY, c.hud.directionY, c.hud.biomeY, c.hud.clockY, c.hud.sessionY, c.hud.memoryY, c.hud.serverY, c.hud.itemY, c.hud.comboY, c.hud.reachY};
+        System.arraycopy(hx, 0, hudX, 0, 17);
+        System.arraycopy(hy, 0, hudY, 0, 17);
+        for (int i = 0; i < 17; i++) {
+            float s = i < c.hud.elScale.length ? c.hud.elScale[i] : 1f;
+            hudElScale[i] = s <= 0f ? 1f : s;
+        }
 
-        accent = c.accent;
+        auraActive = c.aura.enabled;
+        auraMain = c.aura.mainEnabled;
+        auraMainStyle = c.aura.mainStyle;
+        auraMainColor = c.aura.mainColor;
+        auraMainSize = c.aura.mainSize;
+        auraMainSpeed = c.aura.mainSpeed;
+        auraMainOpacity = c.aura.mainOpacity;
+        auraOff = c.aura.offEnabled;
+        auraOffStyle = c.aura.offStyle;
+        auraOffColor = c.aura.offColor;
+        auraOffSize = c.aura.offSize;
+        auraOffSpeed = c.aura.offSpeed;
+        auraOffOpacity = c.aura.offOpacity;
+
+        zoomKeyEnabled = c.utility.zoomEnabled;
+        toggleSprint = c.utility.enabled && c.utility.toggleSprint;
+        toggleSneak = c.utility.enabled && c.utility.toggleSneak;
+        screenshotHelper = c.utility.screenshotHelper;
+
+        itemPhysics = c.itemPhysics.enabled;
+        chatActive = c.chat.enabled;
+        chatColorEnabled = c.chat.colorEnabled;
+        chatColor = c.chat.color;
+        chatScale = c.chat.scale;
+        scoreboardHide = c.overlay.enabled && c.overlay.scoreboardHide;
+        bossHide = c.overlay.enabled && c.overlay.bossHide;
+        bossScale = c.overlay.bossScale;
+        nameTagsActive = c.nameTags.enabled;
+        nameTagHide = c.nameTags.enabled && c.nameTags.hide;
+        nameTagColorEnabled = c.nameTags.enabled && c.nameTags.colorEnabled;
+        nameTagColor = c.nameTags.color;
+        hurtCamOff = c.hurtCam.enabled;
+        weather = c.timeWeather.enabled ? c.timeWeather.weather : 0;
+
+        accent = c.accent | 0xFF000000;
     }
 
     private static long lastZoomNanos;
@@ -154,6 +228,7 @@ public final class State {
         float dt = Math.min(0.1f, (now - lastZoomNanos) / 1_000_000_000.0f);
         lastZoomNanos = now;
         if (dt <= 0.0f) return;
+        if (!zoomEnabled) zoomCurrent = 1.0f;
         float target = zoomHeld ? zoomFov : 1.0f;
         float tau = Math.max(0.03f, zoomEase);
         float k = 1.0f - (float) Math.exp(-dt / tau);

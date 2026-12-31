@@ -9,8 +9,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 //?}
 
 /**
- * Small drawing adapter. It hides the 1.21.11 -> 26.1 GUI rendering rewrite
- * so the rest of the mod can call one set of methods on every version.
+ * Drawing adapter. Hides the 1.21.11 -> 26.1 GUI rendering rewrite so the rest of the mod
+ * calls one set of methods on every version. Everything is flat and pixel sharp: no rounded
+ * corners, no blur, no gradients apart from explicit vertical sky/gradient fills.
  */
 public final class Draw {
     //? if <26.1 {
@@ -64,6 +65,10 @@ public final class Draw {
 
     public void scale(float s) {
         g.pose().scale(s, s);
+    }
+
+    public void scale(float sx, float sy) {
+        g.pose().scale(sx, sy);
     }
 
     public void rotate(float radians) {
@@ -122,14 +127,18 @@ public final class Draw {
         g.pose().scale(s, s);
     }
 
+    public void scale(float sx, float sy) {
+        g.pose().scale(sx, sy);
+    }
+
     public void rotate(float radians) {
         g.pose().rotate(radians);
     }
     //?}
 
-    // ------------------------------------------------------------------ shared helpers
+    // ------------------------------------------------------------------ helpers
 
-    /** Cut off everything outside the given rectangle. */
+    /** Starts a new layer for scissor/strata changes on 26.x. No-op on 1.21.11. */
     public void nextLayer() {
         //? if >=26.1 {
         g.nextStratum();
@@ -144,78 +153,62 @@ public final class Draw {
         return font().width(s);
     }
 
-    public void text(String s, int x, int y, int argb, boolean shadow) {
-        rawText(s, x, y, argb, shadow);
+    public int fontHeight() {
+        return font().lineHeight;
     }
 
     public void text(String s, int x, int y, int argb) {
-        rawText(s, x, y, argb, true);
-    }
-
-    public void textShadowless(String s, int x, int y, int argb) {
         rawText(s, x, y, argb, false);
     }
 
-    public void textCentered(String s, int cx, int y, int argb, boolean shadow) {
-        rawText(s, cx - textWidth(s) / 2, y, argb, shadow);
+    public void textShadow(String s, int x, int y, int argb) {
+        rawText(s, x, y, argb, true);
     }
 
-    public void textScaled(String s, float x, float y, float scale, int argb, boolean shadow) {
-        pushMatrix();
-        translate(x, y);
-        scale(scale);
-        rawText(s, 0, 0, argb, shadow);
-        popMatrix();
+    public void textCentered(String s, int cx, int y, int argb) {
+        rawText(s, cx - textWidth(s) / 2, y, argb, false);
     }
 
-    /** Solid rectangle with rounded corners. Radius is clamped to half the size. */
-    public void rounded(int x, int y, int w, int h, int radius, int argb) {
+    public void textRight(String s, int rightX, int y, int argb) {
+        rawText(s, rightX - textWidth(s), y, argb, false);
+    }
+
+    /** Shortens a string with ".." until it fits in maxW pixels. */
+    public String fit(String s, int maxW) {
+        if (textWidth(s) <= maxW) return s;
+        String cut = s;
+        while (cut.length() > 1 && textWidth(cut + "..") > maxW) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut + "..";
+    }
+
+    /** 1px border drawn inside the given rectangle. */
+    public void frame(int x, int y, int w, int h, int argb) {
         if (w <= 0 || h <= 0) return;
-        int r = Math.min(radius, Math.min(w, h) / 2);
-        if (r <= 0) {
-            fill(x, y, x + w, y + h, argb);
-            return;
-        }
-        fill(x, y + r, x + w, y + h - r, argb);
-        for (int i = 0; i < r; i++) {
-            float dy = r - i - 0.5f;
-            float dx = (float) Math.sqrt(Math.max(0.0f, r * r - dy * dy));
-            int inset = Math.max(0, Math.round(r - dx));
-            fill(x + inset, y + i, x + w - inset, y + i + 1, argb);
-            fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, argb);
+        fill(x, y, x + w, y + 1, argb);
+        fill(x, y + h - 1, x + w, y + h, argb);
+        if (h > 2) {
+            fill(x, y + 1, x + 1, y + h - 1, argb);
+            fill(x + w - 1, y + 1, x + w, y + h - 1, argb);
         }
     }
 
-    /** Vertical gradient rectangle with rounded corners (approximated per row). */
-    public void roundedGradient(int x, int y, int w, int h, int radius, int top, int bottom) {
-        if (w <= 0 || h <= 0) return;
-        int r = Math.min(radius, Math.min(w, h) / 2);
-        for (int i = 0; i < h; i++) {
-            int inset = 0;
-            if (i < r) {
-                float dy = r - i - 0.5f;
-                float dx = (float) Math.sqrt(Math.max(0.0f, r * r - dy * dy));
-                inset = Math.max(0, Math.round(r - dx));
-            } else if (i >= h - r) {
-                float dy = r - (h - i) + 0.5f;
-                float dx = (float) Math.sqrt(Math.max(0.0f, r * r - dy * dy));
-                inset = Math.max(0, Math.round(r - dx));
-            }
-            float t = h <= 1 ? 0.0f : i / (float) (h - 1);
-            int c = lerpColor(top, bottom, t);
-            fill(x + inset, y + i, x + w - inset, y + i + 1, c);
-        }
+    /** Filled box with a 1px border. */
+    public void box(int x, int y, int w, int h, int fill, int border) {
+        fill(x, y, x + w, y + h, fill);
+        frame(x, y, w, h, border);
     }
 
-    /** 1px (or thicker) rounded outline. */
-    public void outlineRounded(int x, int y, int w, int h, int radius, int thickness, int argb) {
-        rounded(x, y, w, h, radius, argb);
-        int r2 = Math.max(0, radius - thickness);
-        // punch the inside with transparent pixels is not possible with plain fills,
-        // so callers draw the fill first and use this only as a frame helper
+    /** Text with a 1px darkened offset, used over the game view (HUD widgets). */
+    public void textOver(String s, int x, int y, int argb) {
+        rawText(s, x + 1, y + 1, (argb & 0x00FFFFFF) | 0x99000000, false);
+        rawText(s, x, y, argb, false);
     }
 
     public static int lerpColor(int c1, int c2, float t) {
+        if (t <= 0f) return c1;
+        if (t >= 1f) return c2;
         int a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >> 16) & 0xFF, g1 = (c1 >> 8) & 0xFF, b1 = c1 & 0xFF;
         int a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >> 16) & 0xFF, g2 = (c2 >> 8) & 0xFF, b2 = c2 & 0xFF;
         int a = (int) (a1 + (a2 - a1) * t + 0.5f);

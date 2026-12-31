@@ -14,6 +14,7 @@ public final class Crosshair {
         int size = Math.round(State.crosshairSize);
         int gap = Math.round(State.crosshairGap);
         int thick = Math.max(1, Math.round(State.crosshairThickness));
+        boolean ring = style == 1;
         if (style == 1) {
             // dot
             int s = Math.max(2, thick + 1);
@@ -39,14 +40,14 @@ public final class Crosshair {
             d.rotate((float) Math.toRadians(45.0));
             int g = Math.max(0, gap - 1);
             int len = size;
-            bars(d, -len, -g, len, g, thick, col, outline);
+            bars(d, -len, -g, len, g, thick, col, outline, true);
             d.popMatrix();
             return;
         }
         // cross, optionally with centre dot
         d.pushMatrix();
         d.translate(cx, cy);
-        bars(d, -size, -gap, size, gap, thick, col, outline);
+        bars(d, -size, -gap, size, gap, thick, col, outline, false);
         if (style == 3) {
             int s = Math.max(2, thick);
             box(d, -s / 2, -s / 2, s, s, col, outline);
@@ -55,7 +56,7 @@ public final class Crosshair {
     }
 
     /** Draws the four bars around (0,0) after translating to the centre. */
-    private static void bars(Draw d, int neg, int negGap, int pos, int gap, int thick, int col, int outline) {
+    private static void bars(Draw d, int neg, int negGap, int pos, int gap, int thick, int col, int outline, boolean rotated) {
         int half = thick / 2;
         // horizontal: left and right
         box(d, neg, -half, gap - neg, thick, col, outline);

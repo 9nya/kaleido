@@ -18,12 +18,13 @@ import java.util.Map;
 /**
  * All Kaleido settings. Saved as JSON in config/kaleido.json, presets in config/kaleido-presets.json.
  * Purely cosmetic: every value here only changes what the local player sees.
+ * Field names from 1.0.0 are kept so old configs and presets keep working; new fields fall back to defaults.
  */
 public final class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static Config instance = new Config();
 
-    public int accent = 0xFF8B5CF6;
+    public int accent = 0xFF3F8CFF;
     public String currentPreset = "Default";
 
     public Sky sky = new Sky();
@@ -32,6 +33,14 @@ public final class Config {
     public Target target = new Target();
     public Effects effects = new Effects();
     public Hud hud = new Hud();
+    public Aura aura = new Aura();
+    public Utility utility = new Utility();
+    public ItemPhysics itemPhysics = new ItemPhysics();
+    public Chat chat = new Chat();
+    public Overlay overlay = new Overlay();
+    public NameTags nameTags = new NameTags();
+    public HurtCam hurtCam = new HurtCam();
+    public TimeWeather timeWeather = new TimeWeather();
 
     public static class Sky {
         public boolean enabled = false;
@@ -109,18 +118,107 @@ public final class Config {
         public float zoomEase = 0.22f;
     }
 
+    /** HUD widgets. Positions are GUI pixels; a negative X is an offset from the right screen edge. */
     public static class Hud {
+        public boolean enabled = true;
         public boolean background = true;
+        public float scale = 1.0f;
+        public float[] elScale = {1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f};
+
         public boolean fps = false;
         public float fpsX = 6.0f, fpsY = 6.0f;
         public boolean coords = false;
-        public float coordsX = 6.0f, coordsY = 30.0f;
+        public float coordsX = 6.0f, coordsY = 24.0f;
         public boolean armor = false;
-        public float armorX = 6.0f, armorY = 66.0f;
+        public float armorX = 6.0f, armorY = 42.0f;
         public boolean potions = false;
-        public float potionsX = 6.0f, potionsY = 100.0f;
+        public float potionsX = 6.0f, potionsY = 60.0f;
         public boolean keystrokes = false;
-        public float keystrokesX = -130.0f, keystrokesY = 80.0f; // negative X = offset from right edge
+        public float keystrokesX = -130.0f, keystrokesY = 80.0f;
+
+        public boolean cpsLeft = false;
+        public float cpsLeftX = 240.0f, cpsLeftY = 6.0f;
+        public boolean cpsRight = false;
+        public float cpsRightX = 240.0f, cpsRightY = 24.0f;
+        public boolean ping = false;
+        public float pingX = 240.0f, pingY = 42.0f;
+        public boolean direction = false;
+        public float directionX = 240.0f, directionY = 60.0f;
+        public boolean biome = false;
+        public float biomeX = 240.0f, biomeY = 78.0f;
+        public boolean clock = false;
+        public float clockX = 240.0f, clockY = 96.0f;
+        public boolean session = false;
+        public float sessionX = 240.0f, sessionY = 114.0f;
+        public boolean memory = false;
+        public float memoryX = 240.0f, memoryY = 132.0f;
+        public boolean server = false;
+        public float serverX = 240.0f, serverY = 150.0f;
+        public boolean item = false;
+        public float itemX = 240.0f, itemY = 168.0f;
+        public boolean combo = false;
+        public float comboX = 240.0f, comboY = 186.0f;
+        public boolean reach = false;
+        public float reachX = 240.0f, reachY = 204.0f;
+    }
+
+    /** Hand aura: particles around the first person hands, configured per hand. */
+    public static class Aura {
+        public boolean enabled = false;
+        public boolean mainEnabled = true;
+        public int mainStyle = 0; // 0 Embers, 1 Orbit, 2 Motes
+        public int mainColor = 0xFF3F8CFF;
+        public float mainSize = 1.0f;
+        public float mainSpeed = 1.0f;
+        public float mainOpacity = 0.8f;
+        public boolean offEnabled = true;
+        public int offStyle = 0;
+        public int offColor = 0xFF3F8CFF;
+        public float offSize = 1.0f;
+        public float offSpeed = 1.0f;
+        public float offOpacity = 0.8f;
+    }
+
+    public static class Utility {
+        public boolean enabled = false;
+        public boolean zoomEnabled = true;
+        public boolean toggleSprint = false;
+        public boolean toggleSneak = false;
+        public boolean screenshotHelper = true;
+    }
+
+    public static class ItemPhysics {
+        public boolean enabled = false;
+    }
+
+    public static class Chat {
+        public boolean enabled = false;
+        public boolean colorEnabled = false;
+        public int color = 0xFFFFFFFF;
+        public float scale = 1.0f;
+    }
+
+    public static class Overlay {
+        public boolean enabled = false;
+        public boolean scoreboardHide = false;
+        public boolean bossHide = false;
+        public float bossScale = 1.0f;
+    }
+
+    public static class NameTags {
+        public boolean enabled = false;
+        public boolean hide = false;
+        public boolean colorEnabled = false;
+        public int color = 0xFFFFFFFF;
+    }
+
+    public static class HurtCam {
+        public boolean enabled = false;
+    }
+
+    public static class TimeWeather {
+        public boolean enabled = false;
+        public int weather = 0; // 0 Vanilla, 1 Clear, 2 Rain, 3 Thunder
     }
 
     public static Config get() {
@@ -166,9 +264,23 @@ public final class Config {
         if (target == null) target = new Target();
         if (effects == null) effects = new Effects();
         if (hud == null) hud = new Hud();
+        if (aura == null) aura = new Aura();
+        if (utility == null) utility = new Utility();
+        if (itemPhysics == null) itemPhysics = new ItemPhysics();
+        if (chat == null) chat = new Chat();
+        if (overlay == null) overlay = new Overlay();
+        if (nameTags == null) nameTags = new NameTags();
+        if (hurtCam == null) hurtCam = new HurtCam();
+        if (timeWeather == null) timeWeather = new TimeWeather();
+        if (hud.elScale == null || hud.elScale.length < 17) {
+            float[] grown = new float[17];
+            java.util.Arrays.fill(grown, 1f);
+            if (hud.elScale != null) System.arraycopy(hud.elScale, 0, grown, 0, Math.min(hud.elScale.length, 17));
+            hud.elScale = grown;
+        }
     }
 
-    /** Replaces the live config with a copy of the given one (used by reset and presets). */
+    /** Replaces the live config with the given one (used by reset and presets). */
     public static void replace(Config source) {
         source.fixNulls();
         instance = source;
@@ -177,7 +289,10 @@ public final class Config {
     }
 
     public static Config copyOf(Config c) {
-        return GSON.fromJson(GSON.toJson(c), Config.class);
+        Config copy = GSON.fromJson(GSON.toJson(c), Config.class);
+        if (copy == null) copy = new Config();
+        copy.fixNulls();
+        return copy;
     }
 
     public static Config defaults() {
@@ -217,7 +332,6 @@ public final class Config {
         Config c = store().presets.get(name);
         if (c == null) return false;
         Config copy = copyOf(c);
-        copy.accent = get().accent;
         copy.currentPreset = name;
         replace(copy);
         return true;
