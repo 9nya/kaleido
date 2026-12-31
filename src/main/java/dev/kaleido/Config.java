@@ -26,6 +26,7 @@ public final class Config {
 
     public int accent = 0xFF3F8CFF;
     public String currentPreset = "Default";
+    public List<String> favorites = new ArrayList<>();
 
     public Sky sky = new Sky();
     public ViewModel viewModel = new ViewModel();
@@ -258,6 +259,7 @@ public final class Config {
     }
 
     private void fixNulls() {
+        if (favorites == null) favorites = new ArrayList<>();
         if (sky == null) sky = new Sky();
         if (viewModel == null) viewModel = new ViewModel();
         if (fog == null) fog = new Fog();
@@ -297,6 +299,15 @@ public final class Config {
 
     public static Config defaults() {
         return new Config();
+    }
+
+    public static boolean isFavorite(String id) {
+        return instance.favorites.contains(id);
+    }
+
+    public static void toggleFavorite(String id) {
+        if (!instance.favorites.remove(id)) instance.favorites.add(id);
+        save();
     }
 
     // ------------------------------------------------------------------ presets

@@ -15,13 +15,15 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 | ![Menu with Hand Aura and live preview](docs/screenshots/01-menu-hand-aura.png) Hand Aura with the live preview (real world frame) | ![Sky preview](docs/screenshots/02-preview-sky.png) Sky settings with the live preview |
 | ![HUD settings and preview](docs/screenshots/03-hud-settings.png) HUD card and the live preview of the enabled widgets | ![HUD editor](docs/screenshots/04-hud-editor.png) HUD editor |
 | ![In-game HUD](docs/screenshots/05-ingame-hud.png) All 17 HUD widgets in game | ![Title screen button](docs/screenshots/06-title-button.png) Kaleido button on the title screen |
-| ![Activation screen](docs/screenshots/07-license.png) License activation screen (shown with a revoked test key) | |
+| ![Activation screen](docs/screenshots/07-license.png) License activation screen (shown with a revoked test key) | ![Menu 1.2.0](docs/screenshots/08-menu.png) Menu with Favorites, Undo and the before/after slider |
 
 ## Features
 
 ### Menu
 - Flat dark surfaces, one accent color, 1px borders, 2px corners, 4px spacing grid, pixel icons drawn in code.
-- Category sidebar, search bar, grid of mod cards with on/off switches, settings panel for the selected mod.
+- Category sidebar (All, Favorites, Aura, HUD, Visual, Utility), search bar, grid of mod cards with on/off switches, settings panel for the selected mod.
+- Favorites: the star on a card pins the mod; pinned mods are listed under Favorites (saved in `kaleido.json`).
+- Undo: the Undo button in the header steps back through your last 32 changes (card switches, settings, sliders, colors, resets, loaded presets).
 - Short animations (about 150 ms) for hover, toggles, sliders and tab changes.
 - Works at every GUI scale and window size. On narrow windows the preview opens with the preview button next to the search bar.
 - Existing settings from 1.0.0 keep working; presets are unchanged.
@@ -30,6 +32,7 @@ All screenshots were taken in Minecraft 1.21.11 (Fabric, software rendering unde
 - **Real world**: in a world the preview shows the actual game view. Every frame, right before the GUI is drawn, the finished world and first-person hand frame is copied into a preview texture and drawn in the canvas. Sky, fog, time, weather, zoom, view model and effects therefore look exactly as they do in game, and the frame updates as you change settings.
 - **Real overlays**: the HUD widgets (with live values), the crosshair, chat, boss bars, scoreboard, name tag demo, hand aura particles and hit particles are drawn on top with the same shared code as in game.
 - **Controls**: drag to pan, scroll to zoom, item button (Sword / Pickaxe / Apple / Block), Day / Night, Compare (before | after), Reset.
+- **Before/after slider**: with Compare on, left of the line shows the vanilla look and right of it the current settings; drag the line (or click anywhere in the preview) to move the split.
 - **Drawn scene**: on the title screen (there is no world behind the title screen), with Day / Night or Compare on, and for the Hurt Cam mod, the preview uses a drawn scene instead. That scene uses the same sky color/star/sun/moon math, aurora, hand aura and HUD renderers as the game; the hand, held item, grass and other players in it are 2D drawings. The "before" half of Compare shows vanilla defaults.
 
 ### Mods
@@ -107,6 +110,7 @@ Jars are written to `versions/<minecraft>/build/libs/`. GitHub Actions runs the 
 
 - **Verified in game (1.21.11, release 1.1.1 features, software rendering under Xvfb):** the title-screen Kaleido button, the redesigned menu, category tabs, search, mod cards and switches, sliders, the live preview in a world (real game frame for Hand Aura, Sky and HUD, with the aura, HUD widget and crosshair overlays, drag pan and scroll zoom), the drawn preview from the title screen, all 17 HUD widgets with real values, the in-game aura particles, the HUD editor (drag, resize, right-click toggle, reset, done) and the custom sky rendering in the world.
 - **Verified in game for 1.2.0 (1.21.11, Windows, Gradle client):** the license screen (1.21.11, key entry, Paste button, Enter to activate) with not activated, key not found, expired key, revoked key, device limit reached, reset then re-activate, and activated states; the startup re-check clearing the license when a key was revoked. Server tests 47/47 and mod-side token tests 15/15 pass (valid, wrong, expired, revoked, third device, tampered token, offline grace window).
+- **Verified in game for 1.2.0 stage 2 (1.21.11, Windows, Gradle client):** the header Undo button (toggle a mod card, Undo puts it back and shows "Undone"; empty stack shows "Nothing to undo"), the card star and the Favorites category, the Compare slider (clicking in the preview moves the before/after line; dragging the line was not confirmed because the drag tool could not reach the unfocused window; mouseDragged uses the same handler).
 - **Not checked in game for 1.2.0:** the "Not activated" banner and settings lock inside the in-game menu (needs a world; the menu was opened only from the title screen), a live offline run (grace window covered by unit tests only), and the 26.1.2 / 26.2 / 26.3 jars (compile only, no Vulkan driver here).
 - **Built but not run:** the 26.1.2, 26.2 and 26.3 jars compile and pass the Gradle build, but this environment has no Vulkan driver, so they were not launched.
 - **Not checked in a live game:** hurt cam removal, item physics, chat color/scale, scoreboard and boss bar changes, name tag styling, weather override and the time-of-day override, zoom, toggle sprint/sneak, screenshot helper, multiplayer values (ping and server address with a real server), Iris and Sodium compatibility. These compile and their hooks target the decompiled 1.21.11, 26.1.2, 26.2 and 26.3 sources, but they were not exercised at runtime.

@@ -130,6 +130,7 @@ public final class Schema {
         if (categories == null) {
             categories = List.of(
                     new Category("all", "All"),
+                    new Category("favorites", "Favorites"),
                     new Category("aura", "Aura"),
                     new Category("hud", "HUD"),
                     new Category("visual", "Visual"),

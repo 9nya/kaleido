@@ -55,7 +55,7 @@ public class KaleidoScreen extends Screen {
             0xFF2ED3B7, 0xFF38BDF8, 0xFF3F8CFF, 0xFF6366F1, 0xFFA855F7,
             0xFFFF5CC8, 0xFFFF8FB1, 0xFFC9A27E, 0xFF7C5CFF, 0xFF00E5FF
     };
-    private static final String[] CAT_ICONS = {"fx", "aura", "hud", "sky", "move"};
+    private static final String[] CAT_ICONS = {"fx", "star", "aura", "hud", "sky", "move"};
 
     private static final float ANIM_SECONDS = 0.15f;
 
@@ -70,6 +70,9 @@ public class KaleidoScreen extends Screen {
     private int colorPopX, colorPopY;
     private int licBtnX, licBtnY, licBtnW = 1, licBtnH = 1;
     private int licChipX, licChipW = 1, licToggleX = -100;
+    private int undoX, undoW = 1;
+    private final List<Config> undoStack = new ArrayList<>();
+    private int dragSplit = -1;
 
     // state
     private int cat;
@@ -162,6 +165,21 @@ public class KaleidoScreen extends Screen {
         toastUntil = System.nanoTime() + 1_900_000_000L;
     }
 
+    /** Remembers the config before a change so Undo can go back. */
+    private void pushUndo() {
+        undoStack.add(Config.copyOf(Config.get()));
+        if (undoStack.size() > 32) undoStack.remove(0);
+    }
+
+    private void undo() {
+        if (undoStack.isEmpty()) {
+            toast("Nothing to undo");
+            return;
+        }
+        Config.replace(undoStack.remove(undoStack.size() - 1));
+        toast("Undone");
+    }
+
     // ------------------------------------------------------------------ animation helpers
 
     /** Frame delta in seconds, clamped. */
@@ -217,7 +235,9 @@ public class KaleidoScreen extends Screen {
         String catId = Schema.categories().get(cat).id;
         List<Schema.Mod> out = new ArrayList<>();
         for (Schema.Mod m : Schema.mods()) {
-            if (!catId.equals("all") && !m.category.equals(catId)) continue;
+            if (catId.equals("favorites")) {
+                if (!Config.isFavorite(m.id)) continue;
+            } else if (!catId.equals("all") && !m.category.equals(catId)) continue;
             if (!q.isEmpty() && !modMatches(m, q)) continue;
             out.add(m);
         }
@@ -258,6 +278,8 @@ public class KaleidoScreen extends Screen {
         searchY = wy + 4;
         previewToggleX = narrow ? searchX - 4 - 20 : -1;
         licToggleX = narrow ? previewToggleX - 4 - 20 : -100;
+        undoW = 10 + font.width("Undo");
+        undoX = (narrow ? licToggleX - 4 : searchX - 4) - undoW;
     }
 
     private void buildCards() {
@@ -356,7 +378,10 @@ public class KaleidoScreen extends Screen {
         // accent chip + wordmark + version
         d.fill(wx + 10, wy + 10, wx + 18, wy + 18, accent);
         d.text("KALEIDO", wx + 22, ty, TEXT);
-        d.text(KaleidoClient.VERSION, wx + 22 + d.textWidth("KALEIDO") + 6, ty + 1, TEXT_MUTE);
+        int verX = wx + 22 + d.textWidth("KALEIDO") + 6;
+        if (verX + d.textWidth(KaleidoClient.VERSION) + 4 <= undoX) {
+            d.text(KaleidoClient.VERSION, verX, ty + 1, TEXT_MUTE);
+        }
 
         // license chip (wide layout only)
         if (!narrow) {
@@ -388,6 +413,13 @@ public class KaleidoScreen extends Screen {
         d.fill(presetsX, wy + 4, presetsX + presetsW, wy + 24, mix(HEADER_BG, HOVER_BG, ph));
         d.frame(presetsX, wy + 4, presetsW, 20, mix(BORDER, accent, Math.max(ph, presetOpen ? 1f : 0f)));
         d.text("Presets", presetsX + 7, ty + 1, mix(TEXT_DIM, TEXT, ph));
+
+        // undo button
+        boolean undoHover = inside(mx, my, undoX, wy + 4, undoW, 20);
+        float uh = anim(18, undoHover);
+        d.fill(undoX, wy + 4, undoX + undoW, wy + 24, mix(HEADER_BG, HOVER_BG, uh));
+        d.frame(undoX, wy + 4, undoW, 20, mix(BORDER, BORDER_HI, uh));
+        d.textCentered("Undo", undoX + undoW / 2, ty + 1, mix(TEXT_DIM, TEXT, uh));
 
         // search box
         boolean focusAnim = searchFocused;
@@ -490,7 +522,11 @@ public class KaleidoScreen extends Screen {
             d.frame(c.x, c.y, c.w, c.h, sel ? accent : mix(BORDER, BORDER_HI, h));
             int icol = mix(TEXT_MUTE, accent, Math.max(kon, sel ? 0.4f : 0f));
             Icons.draw(d, c.mod.icon, c.x + 6, c.y + 6, 1, icol);
-            String name = d.fit(c.mod.name, c.w - 12);
+            boolean fav = Config.isFavorite(c.mod.id);
+            boolean favHov = inside(mx, my, c.x + c.w - 46, c.y + 4, 14, 14);
+            float favA = anim(400 + c.mod.id.hashCode() % 1000, favHov);
+            Icons.draw(d, "star", c.x + c.w - 42, c.y + 7, 1, fav ? accent : mix(TEXT_MUTE, TEXT, favA));
+            String name = d.fit(c.mod.name, c.w - 24);
             d.text(name, c.x + 6, c.y + 22, mix(TEXT_DIM, TEXT, kon));
             drawSwitch(d, c.x + c.w - 6 - 22, c.y + 6, 22, 10, kon, accent, CARD_BG);
         }
@@ -679,8 +715,10 @@ public class KaleidoScreen extends Screen {
         previewButton(d, pResetX, ry, 46, 14, "Reset", inside(mx, my, pResetX, ry, 46, 14), false, accent);
         String sid = selected().id;
         boolean rotatable = !("hud".equals(sid) || "chat".equals(sid) || "overlay".equals(sid) || "nameTags".equals(sid));
-        if (rotatable) {
-            String hint = preview.showingWorld(minecraft, sid) ? "Drag: pan   Scroll: zoom" : "Drag: rotate   Scroll: zoom";
+        String hint = preview.compare ? "Drag: slider   Scroll: zoom"
+                : preview.showingWorld(minecraft, sid) ? "Drag: pan   Scroll: zoom"
+                : rotatable ? "Drag: rotate   Scroll: zoom" : null;
+        if (hint != null) {
             d.text(d.fit(hint, cw - 54), cx + 52, ry + 3, TEXT_MUTE);
         }
 
@@ -800,6 +838,10 @@ public class KaleidoScreen extends Screen {
             searchFocused = false;
             return true;
         }
+        if (inside(mx, my, undoX, wy + 4, undoW, 20)) {
+            undo();
+            return true;
+        }
         if (narrow && inside(mx, my, previewToggleX, wy + 4, 20, 20)) {
             narrowPreview = !narrowPreview;
             return true;
@@ -822,8 +864,13 @@ public class KaleidoScreen extends Screen {
         // preview controls
         if (previewVisible()) {
             if (inside(mx, my, cvX, cvY, cvW, cvH)) {
-                dragPreview = button == 0 ? 0 : -1;
-                dragPrevX = mx;
+                if (preview.compare && button == 0) {
+                    dragSplit = 0;
+                    preview.setSplitFromX(mx, cvX, cvW);
+                } else {
+                    dragPreview = button == 0 ? 0 : -1;
+                    dragPrevX = mx;
+                }
                 return true;
             }
             if (inside(mx, my, pItemX, cvY + cvH + 6, pItemW, 16)) {
@@ -865,12 +912,18 @@ public class KaleidoScreen extends Screen {
             for (Card c : cards) {
                 if (!inside(mx, my, c.x, c.y, c.w, c.h)) continue;
                 if (my >= cardsY && my <= cardsY + cardsH) {
+                    if (mx >= c.x + c.w - 46 && mx < c.x + c.w - 32 && my >= c.y + 4 && my <= c.y + 18) {
+                        Config.toggleFavorite(c.mod.id);
+                        toast(Config.isFavorite(c.mod.id) ? "Pinned " + c.mod.name : "Unpinned " + c.mod.name);
+                        return true;
+                    }
                     boolean onToggle = mx >= c.x + c.w - 32 && my <= c.y + 18;
                     if (onToggle) {
                         if (!License.isLicensed()) {
                             toast("Activate Kaleido to turn features on");
                             return true;
                         }
+                        pushUndo();
                         boolean now = c.mod.toggle();
                         Config.save();
                         toast(c.mod.name + (now ? " on" : " off"));
@@ -892,6 +945,7 @@ public class KaleidoScreen extends Screen {
         int px = mainX + 10, pw = mainW - 20;
         int rw = 8 + font.width("Reset") + 8;
         if (inside(mx, my, px + pw - rw, settingsY, rw, 13)) {
+            pushUndo();
             mod.resetAll.run();
             Config.save();
             toast(mod.name + " reset");
@@ -910,6 +964,7 @@ public class KaleidoScreen extends Screen {
                 int right = r.x + r.w - 4;
                 switch (s.type) {
                     case TOGGLE:
+                        pushUndo();
                         s.set(!Boolean.TRUE.equals(s.value()));
                         Config.save();
                         return true;
@@ -918,6 +973,7 @@ public class KaleidoScreen extends Screen {
                         String val = formatValue(s);
                         int tx = right - font.width(val) - 6 - tw;
                         if (button == 0 && mx >= tx - 3) {
+                            pushUndo();
                             dragSlider = s;
                             dragSliderX = tx;
                             dragSliderW = tw;
@@ -937,9 +993,11 @@ public class KaleidoScreen extends Screen {
                         int idx = Math.round(((Number) s.value()).floatValue());
                         int n = s.optionLabels.length;
                         if (inside(mx, my, cx, r.y + 4, 12, 12)) {
+                            pushUndo();
                             s.set((float) ((idx - 1 + n) % n));
                             Config.save();
                         } else if (inside(mx, my, cx + 66, r.y + 4, 12, 12)) {
+                            pushUndo();
                             s.set((float) ((idx + 1) % n));
                             Config.save();
                         }
@@ -983,6 +1041,7 @@ public class KaleidoScreen extends Screen {
         if (c < 0 || c >= 5 || r < 0 || r >= 4) return true;
         int i = r * 5 + c;
         if (i >= 0 && i < PALETTE.length) {
+            pushUndo();
             colorOpen.set(PALETTE[i]);
             Config.save();
             toast("Color set");
@@ -1003,6 +1062,7 @@ public class KaleidoScreen extends Screen {
                     }
                     return true;
                 }
+                pushUndo();
                 if (Config.applyPreset(names.get(i))) {
                     toast("Loaded " + names.get(i));
                     presetOpen = false;
@@ -1042,6 +1102,10 @@ public class KaleidoScreen extends Screen {
             applySlider(dragSlider, event.x(), dragSliderX, dragSliderW);
             return true;
         }
+        if (dragSplit >= 0) {
+            preview.setSplitFromX(event.x(), cvX, cvW);
+            return true;
+        }
         if (dragPreview >= 0) {
             preview.drag((float) (event.x() - dragPrevX));
             dragPrevX = event.x();
@@ -1055,6 +1119,10 @@ public class KaleidoScreen extends Screen {
         if (dragSlider != null) {
             dragSlider = null;
             Config.save();
+            return true;
+        }
+        if (dragSplit >= 0) {
+            dragSplit = -1;
             return true;
         }
         if (dragPreview >= 0) {

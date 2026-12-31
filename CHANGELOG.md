@@ -2,6 +2,11 @@
 
 ## 1.2.0 (in development)
 
+### Menu and live preview
+- Compare now uses a before/after slider: left of the line is the vanilla look, right is the current settings. Drag the line or click in the preview to move the split.
+- Favorites: star button on every mod card, and a new Favorites entry at the top of the category sidebar. Pinned mods are saved.
+- Undo: new header button that steps back through the last 32 changes (mod switches, settings toggles, sliders, choices, colors, resets, loaded presets).
+
 ### License system
 - New Cloudflare Worker + D1 license server in `license-server/` (Ed25519 signed tokens, SHA-256 hashed keys, expiry, 2-device limit, rate limiting, admin create / list / revoke / reset, `admin.js` CLI). See `license-server/README.md`.
 - New activation screen (**License**): key field with Paste, Activate / Check license now, clear status messages and an offline note. The Kaleido button on the title screen opens it while the mod is not activated; the menu header has a License button (wide layout) or icon (narrow layout) and shows an amber "Not activated" banner while unlicensed.

@@ -81,6 +81,13 @@ public final class Preview {
     public boolean night = false;
     public int item = 0;
     public boolean compare = false;
+    /** Position of the before/after slider line (0.15 .. 0.85 of the canvas width). */
+    public float split = 0.5f;
+
+    public void setSplitFromX(double mx, int x, int w) {
+        if (w <= 0) return;
+        split = Mth.clamp((float) ((mx - x) / w), 0.15f, 0.85f);
+    }
 
     public void resetView() {
         yaw = 0f;
@@ -128,7 +135,7 @@ public final class Preview {
             return;
         }
         if (compare) {
-            int half = w / 2;
+            int half = Mth.clamp(Math.round(w * split), 8, Math.max(8, w - 8));
             d.scissor(x, y, x + half, y + h);
             drawScene(d, mc, modId, x, y, w, h, t, true);
             d.unscissor();
@@ -138,7 +145,11 @@ public final class Preview {
             d.scissor(x, y, x + w, y + h);
             d.pushMatrix();
             d.translate(x, y);
-            d.fill(half, 0, half + 1, h, 0xCCFFFFFF);
+            // before | after slider: 1px line with a small grab handle
+            d.fill(half - 1, 0, half + 1, h, 0xCCFFFFFF);
+            d.fill(half - 3, h / 2 - 9, half + 3, h / 2 + 9, 0xFFE7E9EE);
+            d.fill(half - 1, h / 2 - 5, half + 1, h / 2 - 1, 0xFF0B0D11);
+            d.fill(half - 1, h / 2 + 1, half + 1, h / 2 + 5, 0xFF0B0D11);
             d.popMatrix();
             d.unscissor();
         } else {

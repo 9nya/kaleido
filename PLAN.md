@@ -20,8 +20,8 @@ Update it after every stage and after each finished step.
 
 | Stage | Name | Status |
 | --- | --- | --- |
-| 1 | License server and activation screen | IN PROGRESS |
-| 2 | Menu and live preview | not started |
+| 1 | License server and activation screen | DONE (2 in-game checks open, see log) |
+| 2 | Menu and live preview | DONE |
 | 3 | Sky and world | not started |
 | 4 | Hands, items and combat cosmetics | not started |
 | 5 | Player cosmetics, overlays, HUD and utility | not started |
@@ -61,6 +61,21 @@ Steps:
    the way), live offline run (grace window unit-tested only).
 8. [x] README/CHANGELOG/license-server/README, PLAN.md updated; commit + push (done below)
 
+## Stage 2 - menu and live preview
+1. [x] Before/after slider: `Preview.split` (0.15..0.85), 1px line + grab handle in Compare mode,
+   click or drag inside the preview to move it, hint text "Drag: slider".
+2. [x] Favorites: `Config.favorites` list, star button on each card (hit box left of the switch),
+   `Schema.categories()` gains `favorites` (sidebar icon "star" in `Icons`), filter in `visibleMods()`.
+3. [x] Undo: header button ("Undo") + stack of up to 32 `Config` snapshots in `KaleidoScreen`;
+   `pushUndo()` before card toggle, mod reset, setting toggle, slider drag, choice, color, preset load;
+   `Config.replace` restores and saves. Empty stack shows "Nothing to undo".
+4. [x] Build all 4 versions: BUILD SUCCESSFUL.
+5. [x] Launched 1.21.11 client: activated test key 14 from the license screen, opened the menu from the
+   title screen at 2560x1392 (wide layout): Undo button, Favorites tab + pinned Fog card, card stars,
+   Compare slider (click reposition; handle visible), Undo round trip verified. Screenshot:
+   `docs/screenshots/08-menu.png` (1280x720). Window focus quirks: the OS drag tool could not deliver a
+   drag to the unfocused game window, so the drag path of the slider was not confirmed end to end.
+
 ## Later stages (summary)
 
 - 2: menu + live preview polish: real render code, orientation, before/after slider.
@@ -97,3 +112,6 @@ Steps:
   checks listed there.
 - Test keys used during stage 1 were revoked on the server (ids 1..13). `license-server/.dev.vars`
   and `~/tools/secrets/*` hold the admin secret and signing key; they are not in Git.
+- 2026-12-31 stage 2: favorites, undo, before/after slider added; built all versions; tested in game
+  (1.21.11, title-screen menu); commit + push done. Stage 2 done. Test key 14 ("stage 2 test") is
+  still active for later in-game tests; revoke it before release.
