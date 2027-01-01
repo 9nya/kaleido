@@ -438,26 +438,44 @@ public final class HudRenderer {
         }
     }
 
-    /** Aurora ribbons, shared by the in-game overlay and the preview. */
+    /** Aurora curtains with depth (back violet-blue to front green), shared by the in-game overlay and the preview. */
     public static void drawAurora(Draw d, int rx, int ry, int rw, int rh) {
         if (State.skyAurora <= 0.01f) return;
         float time = (System.currentTimeMillis() % 40000L) / 1000f;
-        int[] cols = {0xFF3DF5C8, 0xFF5C8CFF, 0xFF3DF5C8};
-        int step = 6;
-        for (int b = 0; b < 3; b++) {
+        int[] cols = {0xFF6E56FF, 0xFF4C8CFF, 0xFF38D6E8, 0xFF3DF5C8, 0xFF8CFFBC};
+        int step = Math.max(5, rw / 130);
+        for (int b = 0; b < cols.length; b++) {
             int col = cols[b];
+            int pale = State.mix(col | 0xFF000000, 0xFFFFFFFF, 0.35f);
+            float depth = b / (float) (cols.length - 1);
+            float speed = 0.20f + 0.34f * depth;
+            float freq = 0.016f + 0.010f * depth;
+            float amp = rh * (0.055f + 0.075f * depth);
+            float base = 0.09f + 0.055f * b;
+            float tall = 0.25f - 0.030f * b;
+            float lum = 0.10f + 0.16f * depth;
             for (int x = 0; x < rw; x += step) {
-                float ph = x * 0.024f + time * (0.35f + 0.12f * b) + b * 1.9f;
+                float ph = x * freq + time * speed + b * 1.9f;
                 float wave = 0.5f + 0.5f * (float) Math.sin(ph);
-                float wave2 = 0.5f + 0.5f * (float) Math.sin(ph * 2.1f + 1.3f);
-                int baseY = ry + Math.round(rh * (0.10f + 0.07f * b) + wave * rh * 0.10f);
-                int height = Math.round(rh * (0.16f + 0.11f * wave2));
-                float alphaPeak = 0.30f * State.skyAurora * (0.55f + 0.45f * wave2);
-                int top = Draw.withAlpha(col, 0.0f);
+                float wave2 = 0.5f + 0.5f * (float) Math.sin(ph * 2.1f + 1.3f + time * 0.11f);
+                // vertical folds make narrow bright rays inside each curtain
+                float fold = 0.5f + 0.5f * (float) Math.sin(x * 0.085f + time * (0.7f + 0.25f * b) + b * 2.3f);
+                float ray = 0.45f + 0.55f * fold * fold;
+                int baseY = ry + Math.round(rh * base + wave * amp);
+                int height = Math.round(rh * tall * (0.65f + 0.35f * wave2) * (0.85f + 0.15f * ray));
+                float alphaPeak = lum * State.skyAurora * (0.55f + 0.45f * wave2) * ray;
+                // top fades from a pale tint, the bottom edge is the brightest, then fades out
+                int top = Draw.withAlpha(pale, 0.0f);
+                int upper = Draw.withAlpha(pale, alphaPeak * 0.45f);
                 int mid = Draw.withAlpha(col, alphaPeak);
+                int low = Draw.withAlpha(col, alphaPeak * 0.35f);
+                int clear = Draw.withAlpha(col, 0.0f);
                 int x2 = Math.min(rx + rw, rx + x + step);
-                d.gradient(rx + x, baseY - height, x2, baseY, top, mid);
-                d.gradient(rx + x, baseY, x2, baseY + Math.max(4, height / 3), mid, top);
+                int split = baseY - height / 2;
+                d.gradient(rx + x, baseY - height, x2, split, top, upper);
+                d.gradient(rx + x, split, x2, baseY, upper, mid);
+                d.gradient(rx + x, baseY, x2, baseY + Math.max(3, height / 4), mid, low);
+                d.gradient(rx + x, baseY + Math.max(3, height / 4), x2, baseY + Math.max(6, height / 2), low, clear);
             }
         }
     }

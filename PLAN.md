@@ -156,7 +156,16 @@ toggle changes (colour is a draw uniform). Tested on 1.21.11: startup rebuild 90
 (twinkle only: cool + warm), toggling Milky Way on rebuilt 833 quads/4998 indices (main + cool + warm) with no
 errors; built on all 4 versions.
 
-Next sky work: three cloud layers, aurora curtains, sun halo, moon glow, sunrise/sunset
+Aurora curtains with depth: `HudRenderer.drawAurora` (shared by the in-game HUD overlay while looking up and the
+Sky preview) now draws five curtains from back to front (violet-blue, blue, cyan, teal-green, mint). Back layers
+are higher, dimmer, smoother and slower; front layers are lower, brighter and faster. Each curtain fades from a
+pale top through the bright colour at the lower edge and out below, and vertical fold rays modulate alpha and
+height per column (four gradient strips per column, step scales with panel width to keep the draw count close to
+the old three-band version). No new config; uses the existing `sky.aurora` slider. Checked in the Sky preview on
+1.21.11 (title screen, aurora 0.85): layered curtains and rays visible, no errors; built on all 4 versions. The
+in-world overlay uses the same function but was not looked at in world.
+
+Next sky work: three cloud layers, sun halo, moon glow, sunrise/sunset
 gradient editor, Nether/End skies, sun rays, water reflections, weather, post effects.
 
 ### Phase 6 / MEGA_SPEC 10-11 + SPEC stage 3 rest - sky and world
@@ -166,9 +175,10 @@ gradient editor, Nether/End skies, sun rays, water reflections, weather, post ef
   [x] aurora (existing Sky setting), [x] biome particles (stage 3 part 1).
 - [ ] Custom sky layers via Minecraft render pipeline (RenderPipeline/RenderType per version; 26.2+ Vulkan):
   [x] twinkling stars, [x] Milky Way, [x] constellations, [x] shooting stars, [x] rare meteor showers,
-  [x] varied star colour (all 4 versions compile; 1.21.11 in game; buffer lifecycle fixed: reload + toggle rebuilds);
+  [x] varied star colour, [x] aurora curtains with depth (all 4 versions compile; 1.21.11 in game/preview;
+  buffer lifecycle fixed: reload + toggle rebuilds);
   [ ] three cloud layers lit by sun angle;
-  aurora curtains with depth; sun halo; moon glow; sunrise/sunset
+  sun halo; moon glow; sunrise/sunset
   gradient editor; distinct optional Nether and End skies.
 - [ ] Sun rays; water reflections/waves/ripples; rain streaks/splashes/wet mood; snow drift; bloom;
   saturation; contrast; soft distance haze; biome-reactive colours.
