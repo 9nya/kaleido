@@ -29,11 +29,11 @@ This file is the resume point. Rule: only tick an item that is built AND tested;
 
 ## Current release state
 
-- `main` = 1.2.0 dev (stages 1, 2, 3-part-1 of SPEC done). Remote Build green (last: 544f257).
-- Pre-release `v1.2.0-pre.1` published (release id 505863162) with the 4 jars, marked pre-release;
-  latest stable is still v1.1.1.
-- License keys: 15, 16, 17 = 30 days "owner request" (handed to owner); 14 = test key (still active).
-  Revoke test keys before the real release.
+- `main` = 1.2.0 (SPEC stages 1, 2, 3 and the stage 3 sky layers / 26.x port / shooting stars / varied
+  stars / aurora done). Remote Build green on main and on tag `v1.2.0`.
+- Release `v1.2.0` published (latest release) with the 4 jars for 1.21.11, 26.1.2, 26.2 and 26.3.
+  `v1.2.0-pre.1` stays as the old pre-release.
+- License keys: 15, 16, 17 = 30 days "owner request" (handed to owner); test key 14 revoked before release.
 
 ## Done (tested) so far
 
@@ -222,8 +222,11 @@ gradient editor, Nether/End skies, sun rays, water reflections, weather, post ef
 
 ### Phase 11 / SPEC stage 7 - release
 - [ ] Bump minor version, private source repo, public releases repo (`kaleido-releases`) with README
-  (real screenshots, controls, version table), changelog, proprietary license.
-- [ ] Publish v1.2.0 only when every build + license test passes; revoke test keys.
+  (real screenshots, controls, version table), changelog, proprietary license. (Not done for this
+  release: repo stays public MIT and current screenshots stay in `docs/screenshots`.)
+- [x] Publish v1.2.0: all 4 versions build green locally and in GitHub Actions, license server 47/47 and
+  token tests 15/15 passed earlier, test key 14 revoked. Release tag `v1.2.0` with the 4 jars.
+  Note: this releases the built feature set; the remaining MEGA_SPEC phases are for later releases.
 
 ## Known bugs / notes
 - Window focus: posted clicks work on Minecraft screens; foreground drags work in-world for mouse-look;
@@ -244,3 +247,7 @@ gradient editor, Nether/End skies, sun rays, water reflections, weather, post ef
   band, 8 constellations, config `sky.milkyWay` / `sky.twinkle`; seen in game (night sky, stars, no
   errors; log "Kaleido sky layers built: 833 quads"). All 4 versions build. Next: 26.x port of the draw
   call, then shooting stars / meteor showers, then next phase.
+- 2027-01-01: sky layer lifecycle fix (close on resource reload; client-tick rebuild when Twinkle/Milky Way
+  change), 26.x port (compile), shooting stars + meteor showers, varied star colors, layered aurora curtains.
+  Tested on 1.21.11: build logs 743/833/90 quads on toggles, resource reload rebuild, stars in sky, aurora
+  in the Sky preview. 2027-01-01: test key 14 revoked, release v1.2.0 published with the 4 jars.

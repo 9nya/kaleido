@@ -1,13 +1,13 @@
 # Changelog
 
-## 1.2.0 (in development)
+## 1.2.0
 
 ### Menu and live preview
 - Compare now uses a before/after slider: left of the line is the vanilla look, right is the current settings. Drag the line or click in the preview to move the split.
 - Favorites: star button on every mod card, and a new Favorites entry at the top of the category sidebar. Pinned mods are saved.
 - Undo: new header button that steps back through the last 32 changes (mod switches, settings toggles, sliders, choices, colors, resets, loaded presets).
 
-### Sky and world (Stage 3, part 1)
+### Sky and world
 - **Twinkling Stars** and **Milky Way & Constellations** (Sky): a second star layer drawn with the game's own star pipeline adds brighter twinkling stars, a faint Milky Way band and eight small constellation figures. The layer needs the custom sky and is hidden in daytime. Works on all four Minecraft versions; the GPU buffer is closed on resource reload and rebuilt when these toggles change.
 - **Shooting Stars** and **Meteor Showers** (Sky): single shooting stars cross the night sky every few seconds, and every few minutes a short meteor shower starts with many more streaks. Both have their own switch and use the same star pipeline.
 - **Varied Star Colors** (Sky): twinkling stars now mix cool blue-white and warm gold tints, both following the **Star Color** setting. Turn the switch off to give every star the same neutral color.

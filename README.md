@@ -4,7 +4,7 @@ A client-side visual customization mod for Minecraft Java Edition. Kaleido adds 
 
 Kaleido is **visual only**. It has no x-ray, ESP, fullbright, freelook, autoclicker or reach changes. Every feature has an on/off switch.
 
-> **Version 1.2.0 is in development** (license system, visual upgrade). The published release is still **v1.1.1**.
+> **Version 1.2.0 is released.** It needs a license key: see [License](#license).
 
 ## Screenshots
 
@@ -82,10 +82,10 @@ Kaleido is a client mod. It does not need to be on the server.
 
 | Jar | Minecraft | Java | Fabric API (built against) |
 | --- | --- | --- | --- |
-| `kaleido-1.1.1+1.21.11.jar` | 1.21.11 | 21 | 0.141.7+1.21.11 |
-| `kaleido-1.1.1+26.1.2.jar` | 26.1.x | 25 | 0.155.5+26.1.2 |
-| `kaleido-1.1.1+26.2.jar` | 26.2 | 25 | 0.161.2+26.2 |
-| `kaleido-1.1.1+26.3.jar` | 26.3 | 25 | 0.170.0+26.3 |
+| `kaleido-1.2.0+1.21.11.jar` | 1.21.11 | 21 | 0.141.7+1.21.11 |
+| `kaleido-1.2.0+26.1.2.jar` | 26.1.x | 25 | 0.155.5+26.1.2 |
+| `kaleido-1.2.0+26.2.jar` | 26.2 | 25 | 0.161.2+26.2 |
+| `kaleido-1.2.0+26.3.jar` | 26.3 | 25 | 0.170.0+26.3 |
 
 All four jars come from one codebase (Stonecutter) and one `./gradlew build`.
 
