@@ -262,6 +262,10 @@ public final class Schema {
                 () -> Config.get().sky.milkyWay, v -> Config.get().sky.milkyWay = (Boolean) v, d.sky.milkyWay);
         add(sky, "sky.twinkle", "Twinkling Stars", "", Type.TOGGLE, 0, 0, 0, null, null,
                 () -> Config.get().sky.twinkle, v -> Config.get().sky.twinkle = (Boolean) v, d.sky.twinkle);
+        add(sky, "sky.shootingStars", "Shooting Stars", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().sky.shootingStars, v -> Config.get().sky.shootingStars = (Boolean) v, d.sky.shootingStars);
+        add(sky, "sky.meteorShowers", "Meteor Showers", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().sky.meteorShowers, v -> Config.get().sky.meteorShowers = (Boolean) v, d.sky.meteorShowers);
         add(sky, "sky.moonLock", "Moon Phase Lock", "", Type.TOGGLE, 0, 0, 0, null, null,
                 () -> Config.get().sky.moonLock, v -> Config.get().sky.moonLock = (Boolean) v, d.sky.moonLock);
         add(sky, "sky.moonPhase", "Moon Phase", "", Type.CHOICE, 0, 7, 1,

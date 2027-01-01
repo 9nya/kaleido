@@ -8,7 +8,8 @@
 - Undo: new header button that steps back through the last 32 changes (mod switches, settings toggles, sliders, choices, colors, resets, loaded presets).
 
 ### Sky and world (Stage 3, part 1)
-- **Twinkling Stars** and **Milky Way & Constellations** (Sky, Minecraft 1.21.11): a second star layer drawn with the game's own star pipeline adds brighter twinkling stars, a faint Milky Way band and eight small constellation figures. The layer needs the custom sky and is hidden in daytime. On 26.1+ the vanilla stars are unchanged for now.
+- **Twinkling Stars** and **Milky Way & Constellations** (Sky): a second star layer drawn with the game's own star pipeline adds brighter twinkling stars, a faint Milky Way band and eight small constellation figures. The layer needs the custom sky and is hidden in daytime. Works on all four Minecraft versions; the GPU buffer is closed on resource reload and rebuilt when these toggles change.
+- **Shooting Stars** and **Meteor Showers** (Sky): single shooting stars cross the night sky every few seconds, and every few minutes a short meteor shower starts with many more streaks. Both have their own switch and use the same star pipeline.
 - **Sunset Color** and **Sunset Strength** (Sky): the sunrise/sunset glow now mixes the horizon color toward a separate sunset color, so dawn and dusk can be tinted without changing the rest of the sky. Used by the game sky on all versions and by the live preview.
 - **Moon Phase Lock** (Sky): fixes the drawn moon phase on the client to Full, Waning Gibbous, Third Quarter, Waning Crescent, New, Waxing Crescent, First Quarter or Waxing Gibbous. Only what you see changes; world time and the server's moon phase are untouched.
 - **Height Fog** (Fog): a mist layer at a chosen world height. Thickest when the camera is inside the layer, fades out about 20 blocks above or below. Own color and strength. Paused while an Iris shader pack is active.

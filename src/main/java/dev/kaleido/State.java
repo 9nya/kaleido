@@ -16,6 +16,7 @@ public final class State {
     public static int skySunsetColor;
     public static float skySunsetStrength;
     public static boolean skyMilkyWay, skyTwinkle;
+    public static boolean skyShootingStars, skyMeteorShowers;
     public static boolean skyMoonLock;
     public static int skyMoonPhase;
     /** Client-side time override (Time & Weather mod, uses the sky time slider). */
@@ -118,6 +119,8 @@ public final class State {
         skySunsetStrength = c.sky.sunsetStrength;
         skyMilkyWay = c.sky.milkyWay;
         skyTwinkle = c.sky.twinkle;
+        skyShootingStars = c.sky.shootingStars;
+        skyMeteorShowers = c.sky.meteorShowers;
         skyMoonLock = c.sky.moonLock;
         skyMoonPhase = c.sky.moonPhase;
         timeOverride = c.sky.timeOverride && !irisShaders;
@@ -306,6 +309,7 @@ public final class State {
             hurtCamOff = false;
             weather = 0;
         }
+        dev.kaleido.render.SkyLayers.settingsChanged();
     }
 
     private static long lastZoomNanos;

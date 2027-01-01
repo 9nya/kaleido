@@ -6,6 +6,7 @@
     "SkyMixin",
     "SkyCelestialMixin",
     "SkyLayersMixin",
+    "ResourceReloadMixin",
     "FogMixin",
     "OutlineMixin",
     "ZoomMixin",

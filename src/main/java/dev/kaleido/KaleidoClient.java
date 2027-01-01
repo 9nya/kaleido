@@ -101,5 +101,6 @@ public class KaleidoClient implements ClientModInitializer {
 
         HudData.tick(mc);
         Effects.tick(mc);
+        dev.kaleido.render.SkyLayers.tick();
     }
 }

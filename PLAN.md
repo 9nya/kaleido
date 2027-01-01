@@ -123,17 +123,33 @@ Checked with `javap` on the game jars (paths under Environment):
   `CloudRenderer.prepare(int, CloudStatus, float, int, Vec3, long, float)` + `render(CloudStatus, RenderPass)`.
   Different in every version -> custom cloud layers are the hardest part.
 
-DONE on 1.21.11: `dev.kaleido.render.SkyLayers` builds one static POSITION GpuBuffer (twinkle stars 90
-quads, Milky Way band 700, 8 constellations 48) and `SkyLayersMixin` (TAIL of `renderStars`) opens one
-extra pass with `RenderPipelines.STARS` and the same uniforms (`writeTransform`, `getSequentialBuffer(QUADS)`,
-`setVertexBuffer`, `setIndexBuffer`, `drawIndexed(0, 0, indexCount, 1)`). Tested in game on 1.21.11:
-log "Kaleido sky layers built: 833 quads, 4998 indices", stars seen in night sky, no errors. Config:
-`sky.milkyWay`, `sky.twinkle`. Whole class is stonecutter-gated `//? if <26.1`, so 26.x builds without it
-and shows vanilla stars only.
+DONE on all 4 versions (compile): `dev.kaleido.render.SkyLayers` builds static POSITION GpuBuffers (twinkle stars
+90 quads, Milky Way band 700, 8 constellations 48) and `SkyLayersMixin` (TAIL of `renderStars`) draws them
+right after the vanilla stars with the vanilla STARS pipeline. Draw paths: 1.21.11 + 26.1.2 use
+`VertexFormat.Mode.QUADS`, `OptionalInt.empty()`, `setVertexBuffer(0, buffer)`, `drawIndexed(0, 0, n, 1)` and
+`mc.getMainRenderTarget()`; 26.2 uses `PrimitiveTopology.QUADS`, `Optional.empty()`, `buffer.slice()`,
+`drawIndexed(n, 1, 0, 0, 0)` and `mc.gameRenderer.mainRenderTarget()`; 26.3 receives the open `RenderPass`
+from `SkyRenderer.renderStars(RenderPass, float, PoseStack)` and uses `DynamicGpuData.writeTransform` +
+`RenderSystem.getCompiledPipeline(RenderPipelines.STARS)`. On <26.3 all uniform slices are written BEFORE the
+pass opens (writing inside the pass throws on 1.21.11 / GL).
 
-OPEN: port the same draw call to 26.1.2 / 26.2 (`com.mojang.blaze3d` RenderPass) and 26.3
-(`com.mojang.renderpearl` RenderPass); then shooting stars (dynamic quads), meteor showers, halo, rays,
-cloud layers (own pipelines per version).
+Lifecycle: `ResourceReloadMixin` (HEAD of `Minecraft.reloadResourcePacks`) calls `SkyLayers.invalidate()`, which
+closes the static and meteor GPU buffers and resets meteor state. `State.recompute()` calls
+`SkyLayers.settingsChanged()`; `SkyLayers.tick()` (client tick) releases the old buffer and rebuilds it when
+`sky.twinkle` / `sky.milkyWay` differ from the built flags (or after a reload), so the rebuild does not depend on
+`renderStars` being called (vanilla skips it in daytime). Tested on 1.21.11: logs 743 quads/4458 indices
+(milkyWay on, twinkle off), 833/4998 (both on), 90/540 (twinkle on, milkyWay off); resource reload rebuilt the
+layer via the reload hook; stars seen in the sky; no errors. 26.x port is compile-only (no Vulkan here).
+
+Shooting stars + meteor showers: `sky.shootingStars`, `sky.meteorShowers` (both default on) draw up to 12
+dynamic streak quads with the same STARS pipeline (separate unit-quad buffer, stretched by `fillMeteorMatrix`,
+fade in/out with `sin(pi*k)`); spawn every 1.5-6 s (2.6-9.1 s during a shower), showers every 180-420 s for
+14-24 s and log `Kaleido sky layers: meteor shower started`. Uniform slices for streaks are precomputed before
+the pass opens on <26.3. Built on all 4 versions and run on 1.21.11 at dusk with no errors; a streak was not
+caught in a still screenshot yet.
+
+Next sky work: three cloud layers, varied star colour, aurora curtains, sun halo, moon glow, sunrise/sunset
+gradient editor, Nether/End skies, sun rays, water reflections, weather, post effects.
 
 ### Phase 6 / MEGA_SPEC 10-11 + SPEC stage 3 rest - sky and world
 - [x] Sunset/sunrise colouring: `sky.sunsetColor` + `sky.sunsetStrength` (SkyMath.sunsetBase, used by
@@ -141,9 +157,10 @@ cloud layers (own pipelines per version).
   [x] moon phases lock, [x] height fog, [x] time/weather,
   [x] aurora (existing Sky setting), [x] biome particles (stage 3 part 1).
 - [ ] Custom sky layers via Minecraft render pipeline (RenderPipeline/RenderType per version; 26.2+ Vulkan):
-  [x] twinkling stars, [x] Milky Way, [x] constellations (1.21.11 only, in game; 26.x port open);
+  [x] twinkling stars, [x] Milky Way, [x] constellations, [x] shooting stars, [x] rare meteor showers
+  (all 4 versions compile; 1.21.11 in game; buffer lifecycle fixed: reload + toggle rebuilds);
   [ ] three cloud layers lit by sun angle; varied star colour;
-  shooting stars; rare meteor showers; aurora curtains with depth; sun halo; moon glow; sunrise/sunset
+  aurora curtains with depth; sun halo; moon glow; sunrise/sunset
   gradient editor; distinct optional Nether and End skies.
 - [ ] Sun rays; water reflections/waves/ripples; rain streaks/splashes/wet mood; snow drift; bloom;
   saturation; contrast; soft distance haze; biome-reactive colours.
