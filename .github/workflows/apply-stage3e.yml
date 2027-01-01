@@ -1,0 +1,27 @@
+name: Apply stage 3e files
+
+on: push
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Download and extract
+        run: |
+          curl -fsSL -o /tmp/stage3e.tar.gz https://litter.catbox.moe/kt6xui.gz
+          tar -xzf /tmp/stage3e.tar.gz -C .
+          grep -c starVaried src/main/java/dev/kaleido/Config.java
+      - name: Commit and push
+        run: |
+          git config user.name "Kaleido"
+          git config user.email "kaleido@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Kaleido 1.2.0 stage 3: varied star colors with cool and warm star palettes"
+          git push
