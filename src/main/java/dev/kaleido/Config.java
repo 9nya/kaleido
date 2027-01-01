@@ -49,6 +49,7 @@ public final class Config {
         public int horizonColor = 0xFF3B2A7A;
         public float starDensity = 1.0f;
         public int starColor = 0xFFBFD9FF;
+        public boolean starVaried = true;
         public float aurora = 0.0f;
         public float sunScale = 1.0f;
         public float moonScale = 1.0f;

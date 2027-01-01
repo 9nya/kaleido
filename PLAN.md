@@ -148,7 +148,15 @@ fade in/out with `sin(pi*k)`); spawn every 1.5-6 s (2.6-9.1 s during a shower), 
 the pass opens on <26.3. Built on all 4 versions and run on 1.21.11 at dusk with no errors; a streak was not
 caught in a still screenshot yet.
 
-Next sky work: three cloud layers, varied star colour, aurora curtains, sun halo, moon glow, sunrise/sunset
+Varied star colour: twinkling stars use two extra buffers (45 cool blue-white, 45 warm gold) drawn with the same
+STARS pipeline and the same pass; every star buffer is tinted with `sky.starColor` through the DynamicTransforms
+color (normalised per palette). New toggle `sky.starVaried` (Varied Star Colors, default on) mixes the cool/warm
+palettes; off uses the neutral `starColor` for every star. No buffer rebuild is needed when Star Color or the
+toggle changes (colour is a draw uniform). Tested on 1.21.11: startup rebuild 90 quads/540 indices
+(twinkle only: cool + warm), toggling Milky Way on rebuilt 833 quads/4998 indices (main + cool + warm) with no
+errors; built on all 4 versions.
+
+Next sky work: three cloud layers, aurora curtains, sun halo, moon glow, sunrise/sunset
 gradient editor, Nether/End skies, sun rays, water reflections, weather, post effects.
 
 ### Phase 6 / MEGA_SPEC 10-11 + SPEC stage 3 rest - sky and world
@@ -157,9 +165,9 @@ gradient editor, Nether/End skies, sun rays, water reflections, weather, post ef
   [x] moon phases lock, [x] height fog, [x] time/weather,
   [x] aurora (existing Sky setting), [x] biome particles (stage 3 part 1).
 - [ ] Custom sky layers via Minecraft render pipeline (RenderPipeline/RenderType per version; 26.2+ Vulkan):
-  [x] twinkling stars, [x] Milky Way, [x] constellations, [x] shooting stars, [x] rare meteor showers
-  (all 4 versions compile; 1.21.11 in game; buffer lifecycle fixed: reload + toggle rebuilds);
-  [ ] three cloud layers lit by sun angle; varied star colour;
+  [x] twinkling stars, [x] Milky Way, [x] constellations, [x] shooting stars, [x] rare meteor showers,
+  [x] varied star colour (all 4 versions compile; 1.21.11 in game; buffer lifecycle fixed: reload + toggle rebuilds);
+  [ ] three cloud layers lit by sun angle;
   aurora curtains with depth; sun halo; moon glow; sunrise/sunset
   gradient editor; distinct optional Nether and End skies.
 - [ ] Sun rays; water reflections/waves/ripples; rain streaks/splashes/wet mood; snow drift; bloom;

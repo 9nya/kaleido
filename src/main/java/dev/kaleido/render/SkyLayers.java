@@ -72,6 +72,10 @@ public final class SkyLayers {
 
     private static GpuBuffer buffer;
     private static int indexCount;
+    private static GpuBuffer coolBuffer;
+    private static int coolCount;
+    private static GpuBuffer warmBuffer;
+    private static int warmCount;
     private static boolean failed;
     private static boolean built;
     private static boolean builtTwinkle;
@@ -148,7 +152,50 @@ public final class SkyLayers {
             }
             buffer = null;
         }
+        if (coolBuffer != null) {
+            try {
+                coolBuffer.close();
+            } catch (Throwable ignored) {
+                // the device may already be shut down
+            }
+            coolBuffer = null;
+        }
+        if (warmBuffer != null) {
+            try {
+                warmBuffer.close();
+            } catch (Throwable ignored) {
+                // the device may already be shut down
+            }
+            warmBuffer = null;
+        }
         indexCount = 0;
+        coolCount = 0;
+        warmCount = 0;
+    }
+
+    // Star colour: 0 = neutral (Milky Way, constellations), 1 = cool blue-white, 2 = warm gold.
+    private static Vector4f starColor(int kind, float alpha) {
+        int c = State.skyStarColor;
+        float r = ((c >> 16) & 0xFF) / 255.0f;
+        float g = ((c >> 8) & 0xFF) / 255.0f;
+        float b = (c & 0xFF) / 255.0f;
+        if (State.skyStarVaried) {
+            if (kind == 1) {
+                r *= 0.68f;
+                g *= 0.86f;
+            } else if (kind == 2) {
+                r *= 1.0f;
+                g *= 0.74f;
+                b *= 0.48f;
+            }
+        }
+        float m = Math.max(r, Math.max(g, b));
+        if (m > 0.001f) {
+            r /= m;
+            g /= m;
+            b /= m;
+        }
+        return new Vector4f(alpha * r, alpha * g, alpha * b, alpha);
     }
 
     private static void closeStreak() {
@@ -177,7 +224,9 @@ public final class SkyLayers {
         }
         if (!twinkleOn && !milkyOn) return 0.0f;
         ensureStatic();
-        if (buffer == null || indexCount <= 0) return 0.0f;
+        boolean mainOk = buffer != null && indexCount > 0;
+        boolean twinkleOk = (coolBuffer != null && coolCount > 0) || (warmBuffer != null && warmCount > 0);
+        if (!mainOk && !twinkleOk) return 0.0f;
         if (base <= 0.02f) return 0.0f;
         float alpha = base;
         if (twinkleOn) {
@@ -375,23 +424,43 @@ public final class SkyLayers {
         stack.mul(pose.last().pose());
         try {
             DynamicUniforms uniforms = RenderSystem.getDynamicUniforms();
-            GpuBufferSlice staticSlice = null;
-            if (alpha > 0.0f && buffer != null) {
-                staticSlice = uniforms.writeTransform(stack, new Vector4f(alpha, alpha, alpha, alpha), new Vector3f(), new Matrix4f());
+            GpuBufferSlice mainSlice = null, coolSlice = null, warmSlice = null;
+            if (alpha > 0.0f) {
+                if (buffer != null && indexCount > 0) {
+                    mainSlice = uniforms.writeTransform(stack, starColor(0, alpha), new Vector3f(), new Matrix4f());
+                }
+                if (coolBuffer != null && coolCount > 0) {
+                    coolSlice = uniforms.writeTransform(stack, starColor(1, alpha), new Vector3f(), new Matrix4f());
+                }
+                if (warmBuffer != null && warmCount > 0) {
+                    warmSlice = uniforms.writeTransform(stack, starColor(2, alpha), new Vector3f(), new Matrix4f());
+                }
             }
             GpuBufferSlice[] meteorSlices = activeMeteors > 0 && streakBuffer != null ? uniformMeteors(uniforms, stack) : null;
-            if (staticSlice == null && meteorSlices == null) return;
+            if (mainSlice == null && coolSlice == null && warmSlice == null && meteorSlices == null) return;
             RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                     () -> "Kaleido sky layers", target.getColorTextureView(), OptionalInt.empty(), target.getDepthTextureView(), OptionalDouble.empty());
             try (pass) {
                 pass.setPipeline(RenderPipelines.STARS);
                 RenderSystem.bindDefaultUniforms(pass);
                 RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
-                if (staticSlice != null) {
-                    pass.setUniform("DynamicTransforms", staticSlice);
+                if (mainSlice != null) {
+                    pass.setUniform("DynamicTransforms", mainSlice);
                     pass.setVertexBuffer(0, buffer);
                     pass.setIndexBuffer(quads.getBuffer(indexCount), quads.type());
                     pass.drawIndexed(0, 0, indexCount, 1);
+                }
+                if (coolSlice != null) {
+                    pass.setUniform("DynamicTransforms", coolSlice);
+                    pass.setVertexBuffer(0, coolBuffer);
+                    pass.setIndexBuffer(quads.getBuffer(coolCount), quads.type());
+                    pass.drawIndexed(0, 0, coolCount, 1);
+                }
+                if (warmSlice != null) {
+                    pass.setUniform("DynamicTransforms", warmSlice);
+                    pass.setVertexBuffer(0, warmBuffer);
+                    pass.setIndexBuffer(quads.getBuffer(warmCount), quads.type());
+                    pass.drawIndexed(0, 0, warmCount, 1);
                 }
                 if (meteorSlices != null) {
                     pass.setVertexBuffer(0, streakBuffer);
@@ -440,23 +509,43 @@ public final class SkyLayers {
         stack.mul(pose.last().pose());
         try {
             DynamicUniforms uniforms = RenderSystem.getDynamicUniforms();
-            GpuBufferSlice staticSlice = null;
-            if (alpha > 0.0f && buffer != null) {
-                staticSlice = uniforms.writeTransform(stack, new Vector4f(alpha, alpha, alpha, alpha), new Vector3f(), new Matrix4f());
+            GpuBufferSlice mainSlice = null, coolSlice = null, warmSlice = null;
+            if (alpha > 0.0f) {
+                if (buffer != null && indexCount > 0) {
+                    mainSlice = uniforms.writeTransform(stack, starColor(0, alpha), new Vector3f(), new Matrix4f());
+                }
+                if (coolBuffer != null && coolCount > 0) {
+                    coolSlice = uniforms.writeTransform(stack, starColor(1, alpha), new Vector3f(), new Matrix4f());
+                }
+                if (warmBuffer != null && warmCount > 0) {
+                    warmSlice = uniforms.writeTransform(stack, starColor(2, alpha), new Vector3f(), new Matrix4f());
+                }
             }
             GpuBufferSlice[] meteorSlices = activeMeteors > 0 && streakBuffer != null ? uniformMeteors(uniforms, stack) : null;
-            if (staticSlice == null && meteorSlices == null) return;
+            if (mainSlice == null && coolSlice == null && warmSlice == null && meteorSlices == null) return;
             RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                     () -> "Kaleido sky layers", target.getColorTextureView(), Optional.empty(), target.getDepthTextureView(), OptionalDouble.empty());
             try (pass) {
                 pass.setPipeline(RenderPipelines.STARS);
                 RenderSystem.bindDefaultUniforms(pass);
                 RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-                if (staticSlice != null) {
-                    pass.setUniform("DynamicTransforms", staticSlice);
+                if (mainSlice != null) {
+                    pass.setUniform("DynamicTransforms", mainSlice);
                     pass.setVertexBuffer(0, buffer.slice());
                     pass.setIndexBuffer(quads.getBuffer(indexCount), quads.type());
                     pass.drawIndexed(indexCount, 1, 0, 0, 0);
+                }
+                if (coolSlice != null) {
+                    pass.setUniform("DynamicTransforms", coolSlice);
+                    pass.setVertexBuffer(0, coolBuffer.slice());
+                    pass.setIndexBuffer(quads.getBuffer(coolCount), quads.type());
+                    pass.drawIndexed(coolCount, 1, 0, 0, 0);
+                }
+                if (warmSlice != null) {
+                    pass.setUniform("DynamicTransforms", warmSlice);
+                    pass.setVertexBuffer(0, warmBuffer.slice());
+                    pass.setIndexBuffer(quads.getBuffer(warmCount), quads.type());
+                    pass.drawIndexed(warmCount, 1, 0, 0, 0);
                 }
                 if (meteorSlices != null) {
                     pass.setVertexBuffer(0, streakBuffer.slice());
@@ -508,12 +597,26 @@ public final class SkyLayers {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.STARS));
                 RenderSystem.bindDefaultUniforms(pass);
                 RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-                if (alpha > 0.0f && buffer != null) {
-                    GpuBufferSlice slice = uniforms.writeTransform(new Matrix4f(stack), new Vector4f(alpha, alpha, alpha, alpha));
-                    pass.setUniform("DynamicTransforms", slice);
-                    pass.setVertexBuffer(0, buffer.slice());
-                    pass.setIndexBuffer(quads.getBuffer(indexCount), quads.type());
-                    pass.drawIndexed(indexCount, 1, 0, 0, 0);
+                if (alpha > 0.0f) {
+                    Matrix4f mv = new Matrix4f(stack);
+                    if (buffer != null && indexCount > 0) {
+                        pass.setUniform("DynamicTransforms", uniforms.writeTransform(mv, starColor(0, alpha)));
+                        pass.setVertexBuffer(0, buffer.slice());
+                        pass.setIndexBuffer(quads.getBuffer(indexCount), quads.type());
+                        pass.drawIndexed(indexCount, 1, 0, 0, 0);
+                    }
+                    if (coolBuffer != null && coolCount > 0) {
+                        pass.setUniform("DynamicTransforms", uniforms.writeTransform(mv, starColor(1, alpha)));
+                        pass.setVertexBuffer(0, coolBuffer.slice());
+                        pass.setIndexBuffer(quads.getBuffer(coolCount), quads.type());
+                        pass.drawIndexed(coolCount, 1, 0, 0, 0);
+                    }
+                    if (warmBuffer != null && warmCount > 0) {
+                        pass.setUniform("DynamicTransforms", uniforms.writeTransform(mv, starColor(2, alpha)));
+                        pass.setVertexBuffer(0, warmBuffer.slice());
+                        pass.setIndexBuffer(quads.getBuffer(warmCount), quads.type());
+                        pass.drawIndexed(warmCount, 1, 0, 0, 0);
+                    }
                 }
                 if (activeMeteors > 0 && streakBuffer != null) {
                     Matrix4f model = new Matrix4f();
@@ -542,21 +645,34 @@ public final class SkyLayers {
 
     // ------------------------------------------------------------------ build
 
+    private static BufferBuilder newBuilder(ByteBufferBuilder bytes) {
+        //? if <26.2 {
+        /*return new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+        *///?} else {
+        return new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
+        //?}
+    }
+
     private static void build() {
         RandomSource rand = RandomSource.create(0x4B414C45L);
-        int maxQuads = 1200;
-        ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(maxQuads * 4 * DefaultVertexFormat.POSITION.getVertexSize());
-        //? if <26.2 {
-        /*BufferBuilder bb = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        *///?}
-        //? if >=26.2 {
-        BufferBuilder bb = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
-        //?}
-        int quads = 0;
+        int stride = DefaultVertexFormat.POSITION.getVertexSize() * 4;
+        ByteBufferBuilder mainBytes = ByteBufferBuilder.exactlySized(800 * stride);
+        ByteBufferBuilder coolBytes = ByteBufferBuilder.exactlySized(45 * stride);
+        ByteBufferBuilder warmBytes = ByteBufferBuilder.exactlySized(45 * stride);
+        BufferBuilder mainBb = newBuilder(mainBytes);
+        BufferBuilder coolBb = newBuilder(coolBytes);
+        BufferBuilder warmBb = newBuilder(warmBytes);
+        int mainQuads = 0, coolQuads = 0, warmQuads = 0;
 
         if (State.skyTwinkle) {
             for (int i = 0; i < 90; i++) {
-                quads += addStar(bb, randomDir(rand), 99.2f, 0.55f + rand.nextFloat() * 0.55f);
+                float[] dir = randomDir(rand);
+                float size = 0.55f + rand.nextFloat() * 0.55f;
+                if ((i & 1) == 0) {
+                    coolQuads += addStar(coolBb, dir, 99.2f, size);
+                } else {
+                    warmQuads += addStar(warmBb, dir, 99.2f, size);
+                }
             }
         }
         if (State.skyMilkyWay) {
@@ -571,7 +687,7 @@ public final class SkyLayers {
                 float x = u[0] * c + v[0] * s + n[0] * g;
                 float y = u[1] * c + v[1] * s + n[1] * g;
                 float z = u[2] * c + v[2] * s + n[2] * g;
-                quads += addStar(bb, norm(x, y, z), 99.0f, 0.20f + rand.nextFloat() * 0.30f);
+                mainQuads += addStar(mainBb, norm(x, y, z), 99.0f, 0.20f + rand.nextFloat() * 0.30f);
             }
             for (int c = 0; c < PATTERNS.length; c++) {
                 float[] centre = randomDir(rand);
@@ -585,38 +701,62 @@ public final class SkyLayers {
                     float x = centre[0] + t1[0] * ox + t2[0] * oy;
                     float y = centre[1] + t1[1] * ox + t2[1] * oy;
                     float z = centre[2] + t1[2] * ox + t2[2] * oy;
-                    quads += addStar(bb, norm(x, y, z), 99.4f, 0.75f + rand.nextFloat() * 0.45f);
+                    mainQuads += addStar(mainBb, norm(x, y, z), 99.4f, 0.75f + rand.nextFloat() * 0.45f);
                 }
             }
         }
 
-        MeshData mesh = bb.buildOrThrow();
+        if (mainQuads + coolQuads + warmQuads <= 0) {
+            failed = true;
+            mainBytes.close();
+            coolBytes.close();
+            warmBytes.close();
+            return;
+        }
         try {
-            if (quads <= 0) {
+            if (mainQuads > 0) {
+                MeshData mesh = mainBb.buildOrThrow();
+                try {
+                    indexCount = mesh.drawState().indexCount();
+                    if (indexCount > 0) buffer = RenderSystem.getDevice().createBuffer(() -> "Kaleido sky layers", 40, mesh.vertexBuffer());
+                } finally {
+                    mesh.close();
+                }
+            }
+            if (coolQuads > 0) {
+                MeshData mesh = coolBb.buildOrThrow();
+                try {
+                    coolCount = mesh.drawState().indexCount();
+                    if (coolCount > 0) coolBuffer = RenderSystem.getDevice().createBuffer(() -> "Kaleido sky cool stars", 40, mesh.vertexBuffer());
+                } finally {
+                    mesh.close();
+                }
+            }
+            if (warmQuads > 0) {
+                MeshData mesh = warmBb.buildOrThrow();
+                try {
+                    warmCount = mesh.drawState().indexCount();
+                    if (warmCount > 0) warmBuffer = RenderSystem.getDevice().createBuffer(() -> "Kaleido sky warm stars", 40, mesh.vertexBuffer());
+                } finally {
+                    mesh.close();
+                }
+            }
+            int totalIndices = indexCount + coolCount + warmCount;
+            if (totalIndices <= 0) {
                 failed = true;
                 return;
             }
-            indexCount = mesh.drawState().indexCount();
-            if (indexCount <= 0) {
-                failed = true;
-                return;
-            }
-            buffer = RenderSystem.getDevice().createBuffer(() -> "Kaleido sky layers", 40, mesh.vertexBuffer());
-            LOGGER.info("Kaleido sky layers built: {} quads, {} indices", indexCount / 6, indexCount);
+            LOGGER.info("Kaleido sky layers built: {} quads, {} indices", totalIndices / 6, totalIndices);
         } finally {
-            mesh.close();
-            bytes.close();
+            mainBytes.close();
+            coolBytes.close();
+            warmBytes.close();
         }
     }
 
     private static void buildStreak() {
         ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(4 * DefaultVertexFormat.POSITION.getVertexSize());
-        //? if <26.2 {
-        /*BufferBuilder bb = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        *///?}
-        //? if >=26.2 {
-        BufferBuilder bb = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION);
-        //?}
+        BufferBuilder bb = newBuilder(bytes);
         bb.addVertex(-1.0f, -1.0f, 0.0f);
         bb.addVertex(1.0f, -1.0f, 0.0f);
         bb.addVertex(1.0f, 1.0f, 0.0f);

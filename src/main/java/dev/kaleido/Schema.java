@@ -244,6 +244,8 @@ public final class Schema {
                 () -> Config.get().sky.starDensity, v -> Config.get().sky.starDensity = (Float) v, d.sky.starDensity);
         add(sky, "sky.starColor", "Star Color", "", Type.COLOR, 0, 0, 0, null, null,
                 () -> Config.get().sky.starColor, v -> Config.get().sky.starColor = (Integer) v, d.sky.starColor);
+        add(sky, "sky.starVaried", "Varied Star Colors", "", Type.TOGGLE, 0, 0, 0, null, null,
+                () -> Config.get().sky.starVaried, v -> Config.get().sky.starVaried = (Boolean) v, d.sky.starVaried);
         add(sky, "sky.aurora", "Aurora", "%", Type.SLIDER, 0, 1, 0.05f, null, null,
                 () -> Config.get().sky.aurora, v -> Config.get().sky.aurora = (Float) v, d.sky.aurora);
         add(sky, "sky.sunScale", "Sun Size", "x", Type.SLIDER, 0.5f, 2.5f, 0.05f, null, null,

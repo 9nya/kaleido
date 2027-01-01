@@ -15,7 +15,7 @@ public final class State {
     public static float skyStarDensity, skyAurora, skySunScale, skyMoonScale, skyHorizonBlend;
     public static int skySunsetColor;
     public static float skySunsetStrength;
-    public static boolean skyMilkyWay, skyTwinkle;
+    public static boolean skyMilkyWay, skyTwinkle, skyStarVaried;
     public static boolean skyShootingStars, skyMeteorShowers;
     public static boolean skyMoonLock;
     public static int skyMoonPhase;
@@ -119,6 +119,7 @@ public final class State {
         skySunsetStrength = c.sky.sunsetStrength;
         skyMilkyWay = c.sky.milkyWay;
         skyTwinkle = c.sky.twinkle;
+        skyStarVaried = c.sky.starVaried;
         skyShootingStars = c.sky.shootingStars;
         skyMeteorShowers = c.sky.meteorShowers;
         skyMoonLock = c.sky.moonLock;
